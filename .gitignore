@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+test-results
+playwright-report
+.env*
+.claude/settings.local.json
+e2e.log
+*.log
+.impeccable

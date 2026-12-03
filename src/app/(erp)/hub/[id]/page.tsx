@@ -1,0 +1,78 @@
+"use client";
+
+import { useState } from "react";
+import { notFound, useParams } from "next/navigation";
+import { HUB_IDS, hubIcon, hubName, type HubId } from "@/config/screens";
+import { fmtPct } from "@/engine/num";
+import { groupSummary } from "@/domain/overview";
+import { productionAlerts } from "@/domain/daily";
+import { AssistantPanel } from "@/ui/assistant";
+import { Chip, Page, type Tab } from "@/ui/page";
+import { useMe, useQuery } from "@/ui/provider";
+import { GroupHub } from "./group";
+import { DeptHub } from "./dept";
+
+const PERIODS = [
+  { days: 7, label: "7 days" },
+  { days: 14, label: "14 days" },
+  { days: 30, label: "30 days" },
+];
+
+export default function HubPage() {
+  const { id } = useParams<{ id: string }>();
+  const { user, today } = useMe();
+  const [days, setDays] = useState(14);
+  const { tabs, met, total, alerts } = useQuery(
+    (r) => {
+      const all = groupSummary(r, today, 1);
+      const alerts = productionAlerts(r, today);
+      const met = all.filter((x) => x.targetBp >= 10_000).length;
+      const tabs = HUB_IDS.map((h): Tab => {
+        const d = all.find((x) => x.dept === h);
+        return { href: `/hub/${h}`, label: hubName(h), icon: hubIcon(h), note: d ? `${fmtPct(d.targetBp)} of target` : `${met} of ${all.length} on target` };
+      });
+      return { tabs, met, total: all.length, alerts };
+    },
+    [today],
+  );
+  if (!(HUB_IDS as readonly string[]).includes(id)) notFound();
+  const hub = id as HubId;
+  const mine = alerts.filter((a) => hub === "group" || a.dept === hub);
+  const first = user.name.split(" ")[0];
+  const sub =
+    hub === "group"
+      ? `${met} of ${total} departments met target on their last full day. ${mine.length === 0 ? "Nothing needs attention." : `${mine.length} ${mine.length === 1 ? "thing needs" : "things need"} attention.`}`
+      : mine.length === 0
+        ? "Everything is inside its limits."
+        : `${mine[0]!.title}. ${mine[0]!.detail}`;
+
+  return (
+    <Page
+      hub
+      tint={hub}
+      art={hub}
+      title={hub === "group" ? `${greeting()}, ${first}` : hubName(hub)}
+      sub={sub}
+      tabs={tabs}
+      tabsLabel="Departments"
+      access={{ module: "overview" }}
+      tools={
+        <>
+          {PERIODS.map((p) => (
+            <Chip key={p.days} on={p.days === days} onClick={() => setDays(p.days)}>
+              {p.label}
+            </Chip>
+          ))}
+        </>
+      }
+      aside={<AssistantPanel className="max-h-[calc(100dvh-40px)] min-h-[560px]" />}
+    >
+      {hub === "group" ? <GroupHub days={days} alerts={mine} /> : <DeptHub key={hub} dept={hub} days={days} alerts={mine} />}
+    </Page>
+  );
+}
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
