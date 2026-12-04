@@ -9,33 +9,15 @@ import { can, type R } from "@/domain/core";
 import { onHand } from "@/domain/ledgers/stock";
 import { EFF_FLOOR, REJECT_CEILING, deptSeries, lastFullDay, productionAlerts, stopTotals } from "@/domain/daily";
 import { approvalsFor, cashPosition, groupSummary, stockByStage } from "@/domain/overview";
+import { orderAlerts } from "@/domain/sales/alerts";
+import { supplyAlerts } from "@/domain/procurement/alerts";
 import type { User } from "@/domain/schema";
+import { TRADE } from "./trade";
+import type { Answer, Ask, Intent } from "./types";
 
-export interface Answer {
-  text: string;
-  head?: string[];
-  rows?: string[][];
-  href?: string;
-  hrefLabel?: string;
-  follow: string[];
-  known: boolean;
-}
-interface Ask {
-  r: R;
-  user: User;
-  today: Day;
-  dept?: Dept;
-  text: string;
-}
-interface Intent {
-  id: string;
-  /** Shown as a suggestion, and used by the tests. */
-  example: string;
-  words: RegExp;
-  allowed?: (a: Ask) => boolean;
-  answer: (a: Ask) => Omit<Answer, "follow" | "known">;
-}
+export type { Answer } from "./types";
 
+const RANK = { bad: 0, warn: 1, info: 2 } as const;
 const name = (d: Dept): string => DEPT_INFO[d].name;
 const qty = (d: Dept, q: number): string => `${fmtQty(q)} ${DEPT_INFO[d].uom}`;
 
@@ -50,6 +32,7 @@ function deptIn(text: string): Dept | undefined {
 }
 
 export const INTENTS: Intent[] = [
+  ...TRADE,
   {
     id: "stock-item",
     example: "How much 40s combed yarn do we have?",
@@ -185,9 +168,9 @@ export const INTENTS: Intent[] = [
     id: "alerts",
     example: "What needs attention today?",
     words: /attention|alert|problem|issue|wrong|summary|brief/i,
-    answer: ({ r, today }) => {
-      const a = productionAlerts(r, today);
-      return a.length ? { text: `${a.length} ${a.length === 1 ? "thing needs" : "things need"} attention.`, head: ["What", "Detail"], rows: a.map((x) => [x.title, x.detail]) } : { text: "Nothing is outside its limits today." };
+    answer: ({ r, user, today }) => {
+      const a = [...productionAlerts(r, today), ...(can(r, user.id, "sales", "view") ? orderAlerts(r, user.tenantId, today) : []), ...(can(r, user.id, "procurement", "view") ? supplyAlerts(r, user.tenantId, today) : [])].sort((x, z) => RANK[x.tone] - RANK[z.tone]);
+      return a.length ? { text: `${a.length} ${a.length === 1 ? "thing needs" : "things need"} attention.`, head: ["What", "Detail"], rows: a.slice(0, 12).map((x) => [x.title, x.detail]) } : { text: "Nothing is outside its limits today." };
     },
   },
   {
@@ -207,7 +190,7 @@ export const INTENTS: Intent[] = [
   },
 ];
 
-export const STARTERS = ["How was production yesterday?", "Which department has the lowest efficiency?", "What needs attention today?", "What is our stock worth by stage?"];
+export const STARTERS = ["How was production yesterday?", "How big is our order book?", "What needs attention today?", "What should we reorder?"];
 
 export function ask(r: R, user: User, today: Day, text: string): Answer {
   const dept = deptIn(text);

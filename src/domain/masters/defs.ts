@@ -472,6 +472,22 @@ export const MASTERS: MasterDef[] = [
     ],
   },
   {
+    id: "currencies",
+    table: "currencies",
+    title: "Currencies",
+    singular: "currency",
+    about: "Rates locked into quotes, orders and purchase orders when they are made. These are demo figures, not market rates.",
+    group: "Commercial",
+    icon: "coins",
+    idPrefix: "cur",
+    fields: [
+      { key: "code", label: "Code", type: "text", required: true, list: true },
+      { key: "name", label: "Currency", type: "text", required: true, list: true, wide: true },
+      { key: "symbol", label: "Symbol", type: "text", list: true },
+      { key: "rate", label: "Rate for one unit", type: "money", required: true, list: true, hint: "In rupees" },
+    ],
+  },
+  {
     id: "sizeSets",
     table: "sizeSets",
     title: "Size sets",

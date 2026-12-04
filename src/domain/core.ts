@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Db, must as mustRow, type Change, type Reader, type Tx } from "@/engine/db";
 import { fmtMonth, fyOf, type Day, type Moment } from "@/engine/dates";
 import type { Action, ModuleId } from "@/config/modules";
-import type { Notice, Schema, TableName, User } from "./schema";
+import type { Notice, Party, PartyKind, Schema, TableName, User } from "./schema";
 
 export type R = Reader<Schema>;
 export type T = Tx<Schema>;
@@ -110,6 +110,9 @@ export function nextNumber(tx: T, ctx: Ctx, docType: string, entityId: string, d
   return `${s.prefix}/${fy}/${String(n).padStart(s.width, "0")}`;
 }
 
+/** Orders, purchase papers and stock papers share one sequence across the group, so a number means one document. */
+export const groupNumber = (tx: T, ctx: Ctx, docType: string, date: Day): string => nextNumber(tx, ctx, docType, "group", date);
+
 export function checkPeriod(tx: T, entityId: string, date: Day): void {
   const locked = tx.by("periodLocks", "entityMonth", `${entityId}|${date.slice(0, 7)}`).length > 0;
   rule(!locked, `${fmtMonth(date)} is locked for ${tx.get("entities", entityId)?.name ?? "this company"}.`, "date");
@@ -120,6 +123,18 @@ export function notify(tx: T, ctx: Ctx, n: Pick<Notice, "roleId" | "tone" | "tit
 }
 
 export const tenantRows = <X extends { tenantId: string }>(rows: X[], tenantId: string): X[] => rows.filter((r) => r.tenantId === tenantId);
+
+/** An approved, open trading partner of the right kind. */
+export function requireParty(r: R, ctx: Ctx, partyId: string, kinds: PartyKind[], field = "partyId"): Party {
+  const p = r.get("parties", partyId);
+  rule(p && p.tenantId === ctx.tenantId, "Choose a party.", field);
+  rule(p.kinds.some((k) => kinds.includes(k)), `${p.name} is not set up as ${kinds.map((k) => (k === "agent" ? "an agent" : k === "jobworker" ? "a job worker" : `a ${k}`)).join(" or ")}.`, field);
+  rule(p.status !== "pending", `${p.name} is still waiting for approval.`, field);
+  rule(p.active && p.status === "approved", `${p.name} is blocked.`, field);
+  return p;
+}
+/** Documents may not be dated ahead of the demo clock. */
+export const notFuture = (date: Day, ctx: Ctx): void => rule(date <= ctx.today, "The date is in the future.", "date");
 
 /* ---------- shared field schemas ---------- */
 export const zDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date.");

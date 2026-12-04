@@ -291,7 +291,7 @@ export function LineChart({ series, labels, height = 190, label, fmt, floor, flo
             })}
             {labels.map((l, i) =>
               i % every === 0 ? (
-                <text key={i} x={x(i)} y={height - 5} textAnchor={i === 0 ? "start" : "middle"} fontSize="11.5" fill="#566780">
+                <text key={i} x={x(i)} y={height - 5} textAnchor={i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"} fontSize="11.5" fill="#566780">
                   {l}
                 </text>
               ) : null,

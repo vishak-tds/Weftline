@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Paise } from "@/engine/num";
-import { must, command, newId, notify, rule, type Ctx, type T } from "../core";
+import { must, command, newId, notify, rule, type Ctx, type R, type T } from "../core";
 
 /** What happens to a document when its approval is decided. Modules register themselves here. */
 export interface ApprovalHandler {
@@ -37,6 +37,18 @@ export function requestApproval(tx: T, ctx: Ctx, d: { docType: string; docId: st
   });
   notify(tx, ctx, { roleId: hit.roleId, tone: "info", title: "Approval needed", body: d.title, href: "/approvals", approvalId: id });
   return true;
+}
+
+/** True while a decision is still awaited on a document. */
+export const isWaiting = (r: R, docType: string, docId: string): boolean => r.by("approvals", "doc", `${docType}|${docId}`).some((a) => a.status === "pending");
+
+/** Closes open requests when the document itself is withdrawn or turned down elsewhere. */
+export function withdrawApprovals(tx: T, ctx: Ctx, docType: string, docId: string, note: string): void {
+  for (const a of tx.by("approvals", "doc", `${docType}|${docId}`)) {
+    if (a.status !== "pending") continue;
+    tx.update("approvals", a.id, { status: "rejected", decidedBy: ctx.userId, decidedAt: ctx.now, note });
+    for (const n of tx.all("notices")) if (n.approvalId === a.id) tx.remove("notices", n.id);
+  }
 }
 
 export const decideApproval = command({

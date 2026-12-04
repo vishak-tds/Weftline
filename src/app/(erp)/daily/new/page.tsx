@@ -148,11 +148,11 @@ function Entry({ unit, dept, units, onUnit }: { unit: Unit; dept: Dept; units: U
   );
 
   return (
-    <form noValidate onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)} className="grid items-start gap-4 md:gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <form noValidate onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)} className="grid grid-cols-1 items-start gap-4 md:gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4 md:space-y-5">
         <Card>
           <CardHead title="Shift" />
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Unit" error={errors.unitId}>
               {(p) => (
                 <select {...p} className="input" value={unit.id} onChange={(e) => onUnit(e.target.value)}>

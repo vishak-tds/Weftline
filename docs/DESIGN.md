@@ -5,6 +5,8 @@ The look follows the language of Md Foysal's Mediora dashboard (sky header, fold
 ## Frame
 - `Page` (`src/ui/page.tsx`) draws every screen. **Hub**: tall header, artwork, tall folder tabs, assistant column. **Work**: compact header so data gets the space.
 - The active folder tab is the same colour as the sheet and joins it with curved corners.
+- **Area page** (`AreaPage`): the folder tabs are the screens of one area (Orders, Supply, Stock). Each area has a hub with its own artwork: folded cloth and spools, crates and cones, shelves of rolls.
+- A record with many parts (order, receipt, count) has its own page. A short one (inquiry, transfer, gate pass) opens in a drawer over its list, so the place in the list is kept. Both have an address that can be shared.
 - Top bar: logo, centred labelled navigation, search, notices, assistant, account. Below 1280 px the navigation moves to the bottom of the screen.
 - Cards: white, 24 px corners, icon and title, round arrow button, large light figure with a status mark.
 
@@ -18,6 +20,12 @@ Outfit 300 for figures and titles, Figtree for text. `tnum` in columns. Nothing 
 
 ## Charts (`src/ui/charts.tsx`)
 Tick bar, tick histogram with goal marks, tick rows, line with crosshair, ranked bars, gauge, machine wall. Hover, touch and arrow keys all read values; histograms and lines also have a table view. One axis only.
+
+## Signature screens
+Order 360 (cover by material, samples, buying), weave and peg plan editor, offers side by side, bale to carton trace, labels with a true picture of the code. The trace fits the width and gives a list to read as well.
+
+## Lists
+One line per row and one status per row: when something is wrong the wrong thing is the status ("Out, 7 days late"). Below 768 px a row becomes a card.
 
 ## Keyboard
 Ctrl+K search, Enter next field, Ctrl+S save, Esc close, skip link, visible focus. Reduced motion turns every animation off.

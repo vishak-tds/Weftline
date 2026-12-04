@@ -38,4 +38,6 @@ export const fmtDayShort = (d: Day): string => `${+d.slice(8, 10)} ${MONTHS[+d.s
 export const fmtMonth = (m: string): string => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
 export const fmtWeekday = (d: Day): string => WEEKDAYS[weekday(d)]!;
 export const fmtMoment = (m: Moment): string => `${fmtDayShort(m.slice(0, 10))}, ${m.slice(11, 16)}`;
+/** "1 day", "4 days". */
+export const nDays = (n: number): string => `${n} ${n === 1 ? "day" : "days"}`;
 export const isDay = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && fromUtc(toUtc(s)) === s;

@@ -66,3 +66,21 @@ export const fourPointScore = (points: number, metres: number, widthIn: number):
 
 /** CIE76 colour difference; inputs are plain L*a*b* numbers. */
 export const deltaE76 = (a: [number, number, number], b: [number, number, number]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** How a measured colour looks on screen: CIE L*a*b* (D65, 2°) to sRGB. Colours a screen cannot show are clipped. */
+export function labToHex([L, a, b]: [number, number, number]): string {
+  const fy = (L + 16) / 116;
+  const f = (t: number): number => (t > 6 / 29 ? t ** 3 : 3 * (6 / 29) ** 2 * (t - 4 / 29));
+  const x = 0.95047 * f(fy + a / 500);
+  const y = f(fy);
+  const z = 1.08883 * f(fy - b / 200);
+  const rgb = [3.2404542 * x - 1.5371385 * y - 0.4985314 * z, -0.969266 * x + 1.8760108 * y + 0.041556 * z, 0.0556434 * x - 0.2040259 * y + 1.0572252 * z];
+  return `#${rgb
+    .map((c) => {
+      const v = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+      return Math.round(Math.min(1, Math.max(0, v)) * 255)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}

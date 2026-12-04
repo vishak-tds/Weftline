@@ -11,7 +11,9 @@ import { BUILT_MILESTONE, MODULES } from "@/config/modules";
 import { advanceDay } from "@/seed/generate";
 import { fmtDay } from "@/engine/dates";
 import { resetDb } from "@/engine/persist";
-import { Avatar, Button, Drawer, Modal } from "./kit";
+import { Avatar, Button, Drawer, Modal, Popover } from "./kit";
+import type { Tab } from "./page";
+import { searchAll } from "@/domain/lookup";
 import { Icon } from "./icon";
 import { AssistantPanel, ChatProvider } from "./assistant";
 import { useCan, useDb, useMaybeUser, useMe, useQuery, useSession, useToast } from "./provider";
@@ -47,6 +49,11 @@ export function useAreas(): { id: AreaId; name: string; icon: string; href: stri
     const href = a.id === "overview" && role.home.startsWith("/hub/") ? role.home : first.path;
     return [{ ...a, href }];
   });
+}
+/** Tabs of one area: its screens this person may open. */
+export function useAreaTabs(area: AreaId): Tab[] {
+  const screens = useScreens();
+  return useMemo(() => screens.filter((s) => s.area === area && !s.quiet).map((s) => ({ href: s.path, label: s.tab ?? s.title })), [screens, area]);
 }
 export function areaOf(path: string): AreaId | undefined {
   const hit = SCREENS.filter((s) => path === s.path || path.startsWith(`${s.path}/`)).sort((a, b) => b.path.length - a.path.length)[0];
@@ -131,18 +138,50 @@ function Inner({ children }: { children: ReactNode }) {
   );
 }
 
+type Area = ReturnType<typeof useAreas>[number];
+/** Areas that do not fit go under More. One area is never hidden alone: More would take its place. */
+export function splitAreas(areas: Area[], room: number): { shown: Area[]; more: Area[] } {
+  return areas.length <= room ? { shown: areas, more: [] } : { shown: areas.slice(0, room - 1), more: areas.slice(room - 1) };
+}
+
+/** The areas under More, as a menu. */
+export function MoreAreas({ areas, here, children, align = "end" }: { areas: Area[]; here?: AreaId; children: ReactNode; align?: "start" | "center" | "end" }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover label="More" open={open} onOpenChange={setOpen} width={220} align={align} trigger={children}>
+      <nav aria-label="More areas" className="grid gap-0.5 p-2">
+        {areas.map((a) => (
+          <Link key={a.id} href={a.href} onClick={() => setOpen(false)} aria-current={here === a.id ? "page" : undefined} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 hover:bg-well aria-[current=page]:bg-well aria-[current=page]:font-medium">
+            <Icon name={a.icon} size={17} className="text-muted" />
+            {a.name}
+          </Link>
+        ))}
+      </nav>
+    </Popover>
+  );
+}
+
 function PhoneNav() {
-  const areas = useAreas();
+  const { shown, more } = splitAreas(useAreas(), 5);
   const path = usePathname();
   const here = areaOf(path);
+  const cell = "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[20px] px-1 py-2 text-[12px] text-muted aria-[current=page]:bg-deep aria-[current=page]:text-white";
   return (
     <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-[720px] justify-around rounded-[26px] border border-line bg-white/95 p-1.5 shadow-pop backdrop-blur xl:hidden">
-      {areas.map((a) => (
-        <Link key={a.id} href={a.href} aria-current={here === a.id ? "page" : undefined} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[20px] px-1 py-2 text-[11.5px] text-muted aria-[current=page]:bg-deep aria-[current=page]:text-white">
+      {shown.map((a) => (
+        <Link key={a.id} href={a.href} aria-current={here === a.id ? "page" : undefined} className={cell}>
           <Icon name={a.icon} size={19} />
           <span className="max-w-full truncate">{a.name}</span>
         </Link>
       ))}
+      {more.length > 0 && (
+        <MoreAreas areas={more} here={here}>
+          <button type="button" aria-label="More areas" aria-current={more.some((a) => a.id === here) ? "page" : undefined} className={cell}>
+            <Icon name="ellipsis" size={19} />
+            <span>More</span>
+          </button>
+        </MoreAreas>
+      )}
     </nav>
   );
 }
@@ -155,19 +194,7 @@ function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { tenant } = useMe();
   const { signIn, userId } = useSession();
   const [q, setQ] = useState("");
-  const records = useQuery(
-    (r) => {
-      const t = q.trim().toLowerCase();
-      if (t.length < 2) return [];
-      const match = (x: { code: string; name: string; tenantId: string }) => x.tenantId === tenant.id && `${x.code} ${x.name}`.toLowerCase().includes(t);
-      return [
-        ...r.all("parties").filter(match).slice(0, 5).map((p) => ({ id: p.id, name: p.name, note: "Party", href: `/masters/parties?id=${p.id}` })),
-        ...r.all("items").filter(match).slice(0, 6).map((i) => ({ id: i.id, name: `${i.code} · ${i.name}`, note: "Item", href: `/masters/${i.kind}?id=${i.id}` })),
-        ...r.all("machines").filter(match).slice(0, 4).map((m) => ({ id: m.id, name: `${m.code} · ${m.name}`, note: "Machine", href: `/masters/machines?id=${m.id}` })),
-      ];
-    },
-    [q, tenant.id],
-  );
+  const records = useQuery((r) => (q.trim().length < 2 ? [] : searchAll(r, tenant.id, q, 4).filter((x) => can(x.module)).slice(0, 24)), [q, tenant.id, can]);
   const people = useQuery((r) => r.all("users").filter((u) => u.active && u.tenantId === tenant.id && u.id !== userId), [tenant.id, userId]);
   const go = (fn: () => void) => {
     onClose();
@@ -185,16 +212,19 @@ function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
           <Command label="Search and go">
             <div className="flex items-center gap-3 border-b border-line px-5">
               <Search size={18} className="text-muted" aria-hidden />
-              <Command.Input value={q} onValueChange={setQ} placeholder="Search screens, parties, items and machines" className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted" />
+              <Command.Input value={q} onValueChange={setQ} placeholder="Search screens, orders, purchase orders, lots, items and parties" className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted" />
             </div>
             <Command.List className="max-h-[56dvh] overflow-y-auto p-2">
               <Command.Empty className="px-4 py-8 text-center text-muted">Nothing matches.</Command.Empty>
-              {records.length > 0 && can("masters") && (
+              {records.length > 0 && (
                 <Command.Group heading="Records" className={group}>
                   {records.map((x) => (
-                    <Command.Item key={x.id} value={`${x.name} ${x.id}`} className={item} onSelect={() => go(() => router.push(x.href))}>
-                      <span className="flex-1 truncate">{x.name}</span>
-                      <span className="text-[12.5px] text-muted">{x.note}</span>
+                    <Command.Item key={x.id} value={`${q} ${x.title} ${x.id}`} className={item} onSelect={() => go(() => router.push(x.href))}>
+                      <span className="min-w-0 flex-1 truncate">
+                        {x.title}
+                        {x.note && <span className="ml-2 text-[12.5px] text-muted">{x.note}</span>}
+                      </span>
+                      <span className="flex-none text-[12.5px] text-muted">{x.kind}</span>
                     </Command.Item>
                   ))}
                 </Command.Group>

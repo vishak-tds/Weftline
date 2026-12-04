@@ -14,7 +14,7 @@ import { List, type Column, type Filter } from "@/ui/list";
 import { Page } from "@/ui/page";
 import { useCan, useMe, useQuery, useRun } from "@/ui/provider";
 import { toneAbove, toneBelow } from "@/ui/tone";
-import { History } from "../masters/[id]/record";
+import { History } from "@/ui/parts";
 
 interface Shown {
   d: DailyReport;

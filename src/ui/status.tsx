@@ -1,0 +1,35 @@
+import { Pill } from "./kit";
+import type { Tone } from "./tone";
+
+/** The words and colour for every document status, in one place. */
+const MAP = {
+  inquiry: { open: ["info", "Open"], quoted: ["info", "Quoted"], won: ["good", "Won"], lost: ["plain", "Lost"] },
+  quote: { draft: ["plain", "Draft"], waiting: ["warn", "Waiting for approval"], sent: ["info", "With the buyer"], accepted: ["good", "Accepted"], lost: ["plain", "Not taken"] },
+  order: { draft: ["plain", "Draft"], waiting: ["warn", "Waiting for approval"], confirmed: ["good", "Confirmed"], shipped: ["plain", "Shipped"], cancelled: ["bad", "Cancelled"] },
+  amendment: { waiting: ["warn", "Waiting for approval"], applied: ["good", "Applied"], rejected: ["bad", "Rejected"] },
+  sample: { requested: ["plain", "Asked for"], working: ["info", "Being made"], sent: ["info", "With the buyer"], approved: ["good", "Approved"], rejected: ["bad", "Rejected, redo"], dropped: ["plain", "Dropped"] },
+  techpack: { draft: ["plain", "Draft"], issued: ["good", "Issued"] },
+  indent: { waiting: ["warn", "Waiting for approval"], approved: ["info", "Approved, to buy"], rejected: ["bad", "Rejected"], ordered: ["good", "Ordered"], cancelled: ["plain", "Cancelled"] },
+  rfq: { open: ["info", "Open"], awarded: ["good", "Awarded"], cancelled: ["plain", "Cancelled"] },
+  po: { waiting: ["warn", "Waiting for approval"], open: ["info", "Open"], received: ["good", "Received"], closed: ["plain", "Closed short"], rejected: ["bad", "Rejected"], cancelled: ["plain", "Cancelled"] },
+  contract: { waiting: ["warn", "Waiting for approval"], open: ["info", "Open"], closed: ["good", "Completed"], rejected: ["bad", "Rejected"], cancelled: ["plain", "Cancelled"] },
+  gate: { inside: ["warn", "Inside, to receive"], received: ["info", "Received, still inside"], left: ["plain", "Left"] },
+  grn: { posted: ["good", "Posted"], cancelled: ["bad", "Cancelled"] },
+  transfer: { sent: ["warn", "On the way"], received: ["good", "Received"] },
+  reservation: { active: ["info", "Held"], released: ["plain", "Released"], used: ["good", "Used"] },
+  count: { counting: ["info", "Counting"], waiting: ["warn", "Waiting for approval"], posted: ["good", "Posted"], rejected: ["bad", "Rejected"], cancelled: ["plain", "Cancelled"] },
+  gatepass: { out: ["warn", "Out"], closed: ["plain", "Closed"] },
+  pkg: { open: ["good", "In stock"], used: ["plain", "Used"], shipped: ["plain", "Shipped"] },
+} as const satisfies Record<string, Record<string, readonly [Tone, string]>>;
+
+export type StatusOf = keyof typeof MAP;
+export const statusText = (of: StatusOf, value: string): string => (MAP[of] as Record<string, readonly [Tone, string]>)[value]?.[1] ?? value;
+export const statusOptions = (of: StatusOf): { value: string; label: string }[] => Object.entries(MAP[of]).map(([value, x]) => ({ value, label: (x as readonly [Tone, string])[1] }));
+export function Status({ of, value, className }: { of: StatusOf; value: string; className?: string }) {
+  const hit = (MAP[of] as Record<string, readonly [Tone, string]>)[value];
+  return (
+    <Pill tone={hit?.[0] ?? "plain"} className={className}>
+      {hit?.[1] ?? value}
+    </Pill>
+  );
+}

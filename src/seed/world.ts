@@ -1,15 +1,19 @@
 import { Db } from "@/engine/db";
-import { addDays } from "@/engine/dates";
+import { addDays, rangeDays } from "@/engine/dates";
 import { milli, rupees } from "@/engine/num";
 import { TABLES, type Schema } from "@/domain/schema";
 import { execute, type AppDb, type Ctx } from "@/domain/core";
 import { decideApproval } from "@/domain/approvals";
 import { saveMaster } from "@/domain/masters/commands";
+import "@/domain/all";
 import { postOpening } from "@/domain/org/opening";
 import { lockPeriod, readNotices } from "@/domain/org/commands";
 import { bootstrap, ENT_APP, ENT_FAB, GO_LIVE, TENANT, TODAY } from "./setup";
 import { seedMasters, seedParties } from "./masters";
-import { runRange } from "./generate";
+import { runDay } from "./generate";
+import { makeKit, seedDesigns, seedOrders, seedSamples, seedTechPacks, type Events } from "./orders";
+import { seedCotton, seedCounts, seedOrderBuying, seedPackages } from "./stock";
+import { supplyDay } from "./supply";
 
 export const ctxFor = (userId: string, day: string, time = "10:00"): Ctx => ({ tenantId: TENANT, userId, today: day, now: `${day}T${time}` });
 
@@ -31,6 +35,8 @@ export function buildWorld(): AppDb {
     if (u.active && ids.length) execute(db, readNotices, { ids }, ctxFor(u.id, GO_LIVE, "17:00"));
   }
 
+  /** Splits a control account by party, in crore. */
+  const split = (account: string, side: "dr" | "cr", rows: [string, number][]) => rows.map(([code, cr]) => ({ account, partyId: id(code), dr: side === "dr" ? rupees(cr * 100 * L) : 0, cr: side === "cr" ? rupees(cr * 100 * L) : 0 }));
   const line = (code: string, locationId: string, lot: string, qty: number, rate: number) => ({ itemId: id(code), locationId, lot, qty: milli(qty), value: rupees(qty * rate) });
   execute(
     db,
@@ -98,14 +104,14 @@ export function buildWorld(): AppDb {
         { account: "fa.building", dr: rupees(96_00 * L), cr: 0 },
         { account: "fa.other", dr: rupees(7_40 * L), cr: 0 },
         { account: "fa.depr", dr: 0, cr: rupees(148_60 * L) },
-        { account: "debtors", dr: rupees(58_20 * L), cr: 0 },
+        ...split("debtors", "dr", [["C-SAHYA", 14.6], ["C-VARUNA", 7.8], ["C-PEARLK", 5.4], ["C-KALINK", 7.6], ["C-HALDEN", 4], ["C-NORDVA", 3.6], ["C-BRIGHT", 6.4], ["C-MAISON", 3.2], ["C-DUNEST", 3.2], ["J-SUNBLE", 2.4]]),
         { account: "incentives", dr: rupees(3_85 * L), cr: 0 },
         { account: "bank.main", dr: rupees(9_46 * L), cr: 0 },
         { account: "bank.fx", dr: rupees(2_18 * L), cr: 0 },
         { account: "cash", dr: rupees(6.4 * L), cr: 0 },
         { account: "gst.input", dr: rupees(4_92 * L), cr: 0 },
         { account: "intercompany", dr: rupees(11_60 * L), cr: 0 },
-        { account: "creditors", dr: 0, cr: rupees(41_75 * L) },
+        ...split("creditors", "cr", [["S-GINLEY", 14.2], ["S-KAPASV", 8.6], ["S-WHITEF", 3.1], ["S-ALPINF", 2.4], ["S-CHROMA", 4.1], ["S-SOLVEN", 3.35], ["S-REEDCO", 1.2], ["J-PADMAW", 2.2], ["J-SUNBLE", 1.4], ["T-KOVAIR", 1.2]]),
         { account: "loan.term", dr: 0, cr: rupees(186_00 * L) },
         { account: "loan.cc", dr: 0, cr: rupees(52_30 * L) },
         { account: "wages.payable", dr: 0, cr: rupees(3_12 * L) },
@@ -141,13 +147,13 @@ export function buildWorld(): AppDb {
       balances: [
         { account: "fa.plant", dr: rupees(38_50 * L), cr: 0 },
         { account: "fa.depr", dr: 0, cr: rupees(9_80 * L) },
-        { account: "debtors", dr: rupees(34_10 * L), cr: 0 },
+        ...split("debtors", "dr", [["C-HALDEN", 8.4], ["C-NORDVA", 6.9], ["C-BRIGHT", 10.2], ["C-MAISON", 5.6], ["C-DUNEST", 1.6], ["C-VARUNA", 1.4]]),
         { account: "incentives", dr: rupees(2_64 * L), cr: 0 },
         { account: "bank.main", dr: rupees(3_22 * L), cr: 0 },
         { account: "bank.fx", dr: rupees(4_75 * L), cr: 0 },
         { account: "cash", dr: rupees(2.1 * L), cr: 0 },
         { account: "gst.input", dr: rupees(1_86 * L), cr: 0 },
-        { account: "creditors", dr: 0, cr: rupees(8_95 * L) },
+        ...split("creditors", "cr", [["S-BUTTON", 3.2], ["S-CARTON", 2.1], ["J-THREAD", 1.3], ["J-CLEARW", 1.55], ["T-PORTWY", 0.8]]),
         { account: "intercompany", dr: 0, cr: rupees(11_60 * L) },
         { account: "loan.pc", dr: 0, cr: rupees(22_40 * L) },
         { account: "wages.payable", dr: 0, cr: rupees(2_48 * L) },
@@ -157,9 +163,26 @@ export function buildWorld(): AppDb {
     admin,
   );
 
+  // What people did, by day. Orders, buying and stock all run through the commands the screens use.
+  const events: Events = new Map();
+  const kit = makeKit(db, id, events);
+  seedDesigns(kit);
+  seedPackages(kit);
+  const orders = seedOrders(kit);
+  seedTechPacks(kit);
+  seedSamples(kit, orders);
+  seedCotton(kit);
+  seedOrderBuying(kit, orders);
+  seedCounts(kit);
+
   // 121 days of production. Yesterday's last knitting shift has not been reported yet.
   const yesterday = addDays(TODAY, -1);
-  runRange(db, addDays(GO_LIVE, 3), yesterday, { today: TODAY, skip: (dept, shift) => dept === "knitting" && shift === "C" });
+  for (const day of rangeDays(addDays(GO_LIVE, 2), yesterday)) {
+    for (const f of events.get(day) ?? []) f(day);
+    if (day >= addDays(GO_LIVE, 3)) runDay(db, day, { today: TODAY, skip: day === yesterday ? (dept, shift) => dept === "knitting" && shift === "C" : undefined });
+    supplyDay(db, day, { auto: true });
+  }
+  for (const f of events.get(TODAY) ?? []) f(TODAY);
 
   // Two parties waiting for a decision, so the approvals inbox has real work in it.
   const party = (userId: string, time: string, values: Record<string, unknown>) =>
@@ -172,6 +195,12 @@ export function buildWorld(): AppDb {
     code: "S-INDIGO", name: "Neelgiri Natural Dyes", kinds: ["supplier"], city: "Puducherry", state: "Puducherry", stateCode: "34", country: "India",
     currency: "INR", contact: "Arul Das", payTermId: id("N30"), creditLimit: 0,
   });
+
+  // Everyone has seen what came in before this morning.
+  for (const u of db.all("users")) {
+    const ids = db.all("notices").filter((n) => n.roleId === u.roleId && n.at < `${yesterday}T12:00` && !n.approvalId && !n.readBy.includes(u.id)).map((n) => n.id);
+    if (u.active && ids.length) execute(db, readNotices, { ids }, ctxFor(u.id, TODAY, "08:30"));
+  }
 
   const cfo = ctxFor("user_cfo", TODAY, "09:10");
   for (const entityId of [ENT_FAB, ENT_APP]) for (const month of ["2026-08", "2026-09", "2026-10"]) execute(db, lockPeriod, { entityId, month }, cfo);

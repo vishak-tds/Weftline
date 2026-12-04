@@ -6,9 +6,9 @@ import { formValues, type Field as FieldDef, type MasterDef, type Option } from 
 import { saveMaster, setMasterActive } from "@/domain/masters/commands";
 import type { Item, Master, Party } from "@/domain/schema";
 import { fmtMoney, fmtQty } from "@/engine/num";
-import { fmtMoment } from "@/engine/dates";
 import { Button, ButtonLink, Drawer, Empty, Field, Modal, Pill, Round, Segmented, Toggle, cx } from "@/ui/kit";
 import { Choices, NumInput, formKeys } from "@/ui/form";
+import { History } from "@/ui/parts";
 import { useCan, useMe, useQuery, useRun } from "@/ui/provider";
 
 type Values = Record<string, unknown>;
@@ -97,7 +97,7 @@ function RecordBody({ def, row, onClose }: { def: MasterDef; row?: Master; onClo
               {sections.map(([name, fields]) => (
                 <div key={name}>
                   {sections.length > 1 && <h3 className="mb-3 text-[15px] font-medium">{name}</h3>}
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {fields.map((f) => (
                       <FieldInput key={f.key} f={f} value={values[f.key]} error={errors[f.key]} onChange={(v) => set(f.key, v)} />
                     ))}
@@ -340,23 +340,5 @@ function Figure({ label, value }: { label: string; value: string }) {
       <p className="text-[13px] text-muted">{label}</p>
       <p className="num tnum text-[22px]">{value}</p>
     </div>
-  );
-}
-
-export function History({ id }: { id: string }) {
-  const rows = useQuery((r) => [...r.by("audit", "ref", id)].sort((a, b) => b.seq - a.seq).map((a) => ({ a, by: r.get("users", a.userId)?.name ?? "System" })), [id]);
-  if (rows.length === 0) return <Empty title="No changes yet" />;
-  return (
-    <ol className="space-y-4 border-l border-line-2 pl-5">
-      {rows.map(({ a, by }) => (
-        <li key={a.id} className="relative">
-          <span className="absolute top-1.5 -left-[25px] size-2 rounded-full bg-deep ring-4 ring-white" aria-hidden />
-          <p>{a.summary}</p>
-          <p className="text-[13px] text-muted">
-            {by} · {fmtMoment(a.at)}
-          </p>
-        </li>
-      ))}
-    </ol>
   );
 }

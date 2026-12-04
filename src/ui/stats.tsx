@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleAlert, Info, TriangleAlert, TrendingDown, TrendingUp } from "lucide-react";
 import type { Alert } from "@/domain/daily";
-import { Card, Empty, Mark, RoundLink, cx } from "@/ui/kit";
-import { TONE_WORD } from "@/ui/tone";
+import { Card, Empty, Mark, RoundLink, cx } from "./kit";
+import { TONE_WORD } from "./tone";
 
 /** Title, round arrow, one large figure with its mark, then a meter. */
 export function Stat({ icon, title, href, hrefLabel, value, unit, tone, note, children }: { icon: ReactNode; title: string; href?: string; hrefLabel?: string; value: string; unit?: string; tone?: "good" | "warn" | "bad"; note?: ReactNode; children?: ReactNode }) {
   return (
     <Card className="flex flex-col">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2 text-[15px]">
           <span className="text-ink/70 [&>svg]:size-[17px]">{icon}</span>
           <span className="truncate">{title}</span>

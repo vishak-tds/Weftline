@@ -14,7 +14,7 @@ export function seedMasters(db: AppDb, ctx: Ctx): (code: string) => string {
     return out.id;
   };
   const id = (code: string): string => {
-    const v = ids.get(code);
+    const v = ids.get(code) ?? db.all("parties").find((p) => p.code === code)?.id;
     if (!v) throw new Error(`Seed has no record with code ${code}`);
     return v;
   };
@@ -34,6 +34,10 @@ export function seedMasters(db: AppDb, ctx: Ctx): (code: string) => string {
   for (const [code, name, days, adv] of [
     ["ADV", "Advance", 0, 10000], ["N15", "15 days", 15, 0], ["N30", "30 days", 30, 0], ["N45", "45 days", 45, 0], ["N60", "60 days", 60, 0], ["A30", "30% advance, balance 30 days", 30, 3000], ["LC30", "Letter of credit, 30 days", 30, 0], ["LC60", "Letter of credit, 60 days", 60, 0],
   ] as const) add("payTerms", { code, name, days, advanceBp: adv });
+
+  for (const [code, name, symbol, rate] of [
+    ["USD", "US dollar", "$", 88.5], ["EUR", "Euro", "€", 102.4], ["GBP", "Pound sterling", "£", 116.8], ["AED", "UAE dirham", "AED", 24.1],
+  ] as const) add("currencies", { code, name, symbol, rate: rupees(rate) });
 
   for (const [code, name, sizes] of [
     ["ALPHA", "Alpha, XS to XXL", "XS, S, M, L, XL, XXL"], ["SHIRT", "Shirt collar, 38 to 46", "38, 39, 40, 41, 42, 44, 46"], ["WAIST", "Waist, 28 to 40", "28, 30, 32, 34, 36, 38, 40"], ["BED", "Bed sizes", "Single, Double, Queen, King"],
@@ -245,15 +249,15 @@ export function seedParties(db: AppDb, admin: Ctx, id: (code: string) => string)
       ctx,
     ).out.id;
   const rows: [string, string, string[], string, string, string, string, string, string, number, string][] = [
-    ["C-HALDEN", "Halden & Rowe Clothing", ["customer"], "Manchester", "England", "96", "United Kingdom", "GBP", "LC60", 900, "Oliver Trent"],
-    ["C-NORDVA", "Nordvale Apparel AB", ["customer"], "Gothenburg", "Västra Götaland", "96", "Sweden", "EUR", "LC30", 750, "Elin Forsberg"],
-    ["C-BRIGHT", "Brightwater Outfitters Inc.", ["customer"], "Portland", "Oregon", "96", "United States", "USD", "LC60", 1200, "Dana Whitlock"],
-    ["C-MAISON", "Maison Verrel", ["customer"], "Lyon", "Rhône", "96", "France", "EUR", "LC60", 600, "Camille Aubert"],
-    ["C-DUNEST", "Dunestar Trading LLC", ["customer"], "Dubai", "Dubai", "96", "United Arab Emirates", "AED", "A30", 400, "Yusuf Rahmani"],
-    ["C-SAHYA", "Sahyadri Shirtings", ["customer"], "Mumbai", "Maharashtra", "27", "India", "INR", "N45", 350, "Anil Joglekar"],
-    ["C-VARUNA", "Varunika Fashions", ["customer"], "Bengaluru", "Karnataka", "29", "India", "INR", "N30", 220, "Shwetha Gowda"],
-    ["C-PEARLK", "Pearlkraft Knitwear", ["customer"], "Ludhiana", "Punjab", "03", "India", "INR", "N45", 180, "Harleen Sodhi"],
-    ["C-KALINK", "Kalinka Home Textiles", ["customer"], "Panipat", "Haryana", "06", "India", "INR", "N60", 260, "Vikas Dahiya"],
+    ["C-HALDEN", "Halden & Rowe Clothing", ["customer"], "Manchester", "England", "96", "United Kingdom", "GBP", "LC60", 2600, "Oliver Trent"],
+    ["C-NORDVA", "Nordvale Apparel AB", ["customer"], "Gothenburg", "Västra Götaland", "96", "Sweden", "EUR", "LC30", 2200, "Elin Forsberg"],
+    ["C-BRIGHT", "Brightwater Outfitters Inc.", ["customer"], "Portland", "Oregon", "96", "United States", "USD", "LC60", 3200, "Dana Whitlock"],
+    ["C-MAISON", "Maison Verrel", ["customer"], "Lyon", "Rhône", "96", "France", "EUR", "LC60", 1800, "Camille Aubert"],
+    ["C-DUNEST", "Dunestar Trading LLC", ["customer"], "Dubai", "Dubai", "96", "United Arab Emirates", "AED", "A30", 1000, "Yusuf Rahmani"],
+    ["C-SAHYA", "Sahyadri Shirtings", ["customer"], "Mumbai", "Maharashtra", "27", "India", "INR", "N45", 2400, "Anil Joglekar"],
+    ["C-VARUNA", "Varunika Fashions", ["customer"], "Bengaluru", "Karnataka", "29", "India", "INR", "N30", 1000, "Shwetha Gowda"],
+    ["C-PEARLK", "Pearlkraft Knitwear", ["customer"], "Ludhiana", "Punjab", "03", "India", "INR", "N45", 900, "Harleen Sodhi"],
+    ["C-KALINK", "Kalinka Home Textiles", ["customer"], "Panipat", "Haryana", "06", "India", "INR", "N60", 1300, "Vikas Dahiya"],
     ["S-GINLEY", "Ginleaf Cotton Traders", ["supplier"], "Rajkot", "Gujarat", "24", "India", "INR", "N15", 0, "Bhavesh Vora"],
     ["S-KAPASV", "Kapasvani Ginning Co.", ["supplier"], "Guntur", "Andhra Pradesh", "37", "India", "INR", "ADV", 0, "Ramana Rao"],
     ["S-WHITEF", "Whitefield Organic Fibres", ["supplier"], "Indore", "Madhya Pradesh", "23", "India", "INR", "N15", 0, "Swati Jain"],
@@ -263,10 +267,14 @@ export function seedParties(db: AppDb, admin: Ctx, id: (code: string) => string)
     ["S-BUTTON", "Buttonhouse Trims", ["supplier"], "Chennai", "Tamil Nadu", "33", "India", "INR", "N30", 0, "Revathi Mani"],
     ["S-CARTON", "Cartonworks Packaging", ["supplier"], "Coimbatore", "Tamil Nadu", "33", "India", "INR", "N30", 0, "Prakash Samy"],
     ["S-REEDCO", "Reedcraft Spares", ["supplier"], "Surat", "Gujarat", "24", "India", "INR", "N30", 0, "Nilesh Lad"],
+    ["S-VARNIK", "Varnikala Colour House", ["supplier"], "Ahmedabad", "Gujarat", "24", "India", "INR", "N60", 0, "Hiral Parikh"],
+    ["S-ZARIVA", "Zarivale Trims", ["supplier"], "Tiruppur", "Tamil Nadu", "33", "India", "INR", "N15", 0, "Fathima Noor"],
+    ["S-BOXVAL", "Boxvalley Corrugators", ["supplier"], "Erode", "Tamil Nadu", "33", "India", "INR", "N45", 0, "Kumaravel P"],
+    ["S-LOOMFT", "Loomfitter Industrial Spares", ["supplier"], "Ahmedabad", "Gujarat", "24", "India", "INR", "N30", 0, "Devang Soni"],
     ["J-PADMAW", "Padmasali Weaving Works", ["jobworker"], "Somanur", "Tamil Nadu", "33", "India", "INR", "N15", 0, "Murugan K"],
     ["J-THREAD", "Threadline Embroidery", ["jobworker"], "Tiruppur", "Tamil Nadu", "33", "India", "INR", "N15", 0, "Asma Begum"],
     ["J-CLEARW", "Clearwash Garment Laundry", ["jobworker"], "Tiruppur", "Tamil Nadu", "33", "India", "INR", "N15", 0, "David Raj"],
-    ["J-SUNBLE", "Sunbleach Processors", ["jobworker", "customer"], "Erode", "Tamil Nadu", "33", "India", "INR", "N30", 60, "Gowri Shankar"],
+    ["J-SUNBLE", "Sunbleach Processors", ["jobworker", "customer"], "Erode", "Tamil Nadu", "33", "India", "INR", "N30", 400, "Gowri Shankar"],
     ["A-INDUSA", "Indusa Agencies", ["agent"], "Mumbai", "Maharashtra", "27", "India", "INR", "N30", 0, "Percy Mistry"],
     ["A-HARBOR", "Harbour Sourcing Ltd", ["agent"], "London", "England", "96", "United Kingdom", "GBP", "N30", 0, "Grace Adeyemi"],
     ["T-KOVAIR", "Kovai Roadlines", ["transporter"], "Coimbatore", "Tamil Nadu", "33", "India", "INR", "N15", 0, "Senthil V"],

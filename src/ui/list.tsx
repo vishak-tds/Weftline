@@ -3,8 +3,9 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Download, Search, X } from "lucide-react";
-import { Button, Empty, cx } from "./kit";
+import { Button, Empty, Popover, PopoverClose, cx } from "./kit";
 import { downloadCsv } from "@/outputs/csv";
+import { downloadXlsx } from "@/outputs/excel";
 import { useSession } from "./provider";
 
 export interface Column<T> {
@@ -16,6 +17,8 @@ export interface Column<T> {
   right?: boolean;
   /** Left out of the phone card. */
   wideOnly?: boolean;
+  /** Left out of the table on screens narrower than 1392 px; still searched, exported and on the record. */
+  roomy?: boolean;
 }
 export interface Filter<T> {
   key: string;
@@ -85,6 +88,8 @@ export function List<T>({
   const items = v.getVirtualItems();
   const padTop = items[0]?.start ?? 0;
   const padBottom = v.getTotalSize() - (items[items.length - 1]?.end ?? 0);
+  const head = columns.map((c) => c.label);
+  const cells = () => shown.map((r) => columns.map((c) => c.value(r)));
   const filtered = q !== "" || Object.values(picked).some(Boolean);
 
   return (
@@ -123,20 +128,30 @@ export function List<T>({
         <span className="ml-auto text-[13px] text-muted" aria-live="polite">
           {shown.length === rows.length ? `${rows.length.toLocaleString("en-IN")}` : `${shown.length.toLocaleString("en-IN")} of ${rows.length.toLocaleString("en-IN")}`}
         </span>
-        {exportName && (
-          <Button
-            small
-            disabled={shown.length === 0}
-            onClick={() =>
-              downloadCsv(
-                exportName,
-                columns.map((c) => c.label),
-                shown.map((r) => columns.map((c) => c.value(r))),
-              )
+        {exportName && shown.length > 0 && (
+          <Popover
+            label="Export"
+            width={200}
+            trigger={
+              <Button small>
+                <Download size={14} aria-hidden /> Export
+              </Button>
             }
           >
-            <Download size={14} aria-hidden /> CSV
-          </Button>
+            <div className="grid gap-0.5 p-2">
+              {[
+                { label: "Excel", on: () => void downloadXlsx(exportName, [{ name: exportName, head, rows: cells() }]) },
+                { label: "CSV", on: () => downloadCsv(exportName, head, cells()) },
+              ].map((x) => (
+                <PopoverClose asChild key={x.label}>
+                  <button type="button" onClick={x.on} className="rounded-2xl px-3 py-2.5 text-left hover:bg-well">
+                    {x.label}
+                    <span className="ml-2 text-[12.5px] text-muted">{shown.length.toLocaleString("en-IN")} rows</span>
+                  </button>
+                </PopoverClose>
+              ))}
+            </div>
+          </Popover>
         )}
         {actions}
       </div>
@@ -156,7 +171,7 @@ export function List<T>({
                   {columns.map((c) => {
                     const on = sort?.key === c.key;
                     return (
-                      <th key={c.key} className={c.right ? "r" : ""} aria-sort={on ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+                      <th key={c.key} className={cx(c.right && "r", c.roomy && "max-[87rem]:hidden")} aria-sort={on ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
                         <button type="button" className={cx("inline-flex items-center gap-1 hover:text-ink", on && "text-ink")} onClick={() => setSort(on ? (sort.dir === 1 ? { key: c.key, dir: -1 } : undefined) : { key: c.key, dir: 1 })}>
                           {c.label}
                           {on && (sort.dir === 1 ? <ArrowUp size={13} aria-hidden /> : <ArrowDown size={13} aria-hidden />)}
@@ -177,7 +192,7 @@ export function List<T>({
                   return (
                     <tr key={rowKey(r)} data-click={onOpen ? "" : undefined} onClick={onOpen && (() => onOpen(r))}>
                       {columns.map((c, i) => (
-                        <td key={c.key} className={cx(c.right && "r", "max-w-[320px] truncate")}>
+                        <td key={c.key} className={cx(c.right && "r", "max-w-[320px] truncate", c.roomy && "max-[87rem]:hidden")}>
                           {i === 0 && onOpen ? (
                             <button
                               type="button"

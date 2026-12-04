@@ -4,6 +4,7 @@ import {
   deltaE76,
   fourPointScore,
   gramsPerMetre,
+  labToHex,
   loomMetresPerHour,
   neToDenier,
   neToNm,
@@ -70,5 +71,11 @@ describe("knits, spinning, inspection, colour", () => {
   });
   it("delta E", () => {
     expect(deltaE76([50, 0, 0], [53, 4, 0])).toBe(5);
+  });
+  it("shows measured colours on screen (D65 white, black and the sRGB primaries)", () => {
+    expect(labToHex([100, 0, 0])).toBe("#ffffff");
+    expect(labToHex([0, 0, 0])).toBe("#000000");
+    expect(labToHex([53.24, 80.09, 67.2])).toBe("#ff0000");
+    expect(labToHex([32.3, 79.19, -107.86])).toBe("#0000ff");
   });
 });

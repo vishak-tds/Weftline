@@ -24,7 +24,7 @@ export default function MastersPage() {
           <section key={g.id}>
             <h2 className="text-[20px] font-light">{g.id}</h2>
             <p className="mb-3 text-[13.5px] text-muted">{g.about}</p>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {MASTERS.filter((m) => m.group === g.id).map((m) => (
                 <li key={m.id}>
                   <Link href={`/masters/${m.id}`} className="card flex h-full gap-3.5 border border-transparent p-4 transition-colors hover:border-mid">

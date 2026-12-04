@@ -3,16 +3,18 @@ import { milli, rupees } from "@/engine/num";
 import { addDays } from "@/engine/dates";
 import { DEPTS } from "@/config/modules";
 import { DomainError, execute, type AppDb } from "@/domain/core";
-import { INVENTORY_KEY, accountByKey, balance, postVoucher, recomputeGl, trialBalance } from "@/domain/ledgers/gl";
-import { OWN, linkPkgs, onHand, postStock, recomputeStock, trace } from "@/domain/ledgers/stock";
+import { INVENTORY_KEY, postVoucher } from "@/domain/ledgers/gl";
+import { OWN, linkPkgs, onHand, postStock, trace } from "@/domain/ledgers/stock";
 import { decideApproval } from "@/domain/approvals";
+import { drawPkgs } from "@/domain/inventory/packages";
 import { saveMaster, setMasterActive } from "@/domain/masters/commands";
 import { MASTERS, formValues, masterRows } from "@/domain/masters/defs";
 import { cancelDailyReport, deptDay, lastFullDay, postDailyReport, productionAlerts } from "@/domain/daily";
 import { copyRole, lockPeriod, saveUser, setModule, setPermission, unlockPeriod } from "@/domain/org/commands";
-import { ITEM_KINDS, type Party } from "@/domain/schema";
+import type { Party } from "@/domain/schema";
 import { buildWorld, ctxFor } from "./world";
 import { advanceDay, rng } from "./generate";
+import { checkBooks } from "./check";
 import { ENT_APP, ENT_FAB, TENANT, TODAY } from "./setup";
 
 let db: AppDb;
@@ -20,33 +22,6 @@ beforeEach(() => {
   db = buildWorld();
 });
 const as = (userId: string, time?: string) => ctxFor(userId, TODAY, time);
-
-/** The checks that must hold after any sequence of commands. */
-export function checkBooks(d: AppDb): void {
-  for (const v of d.all("vouchers")) {
-    const dr = v.lines.reduce((a, l) => a + l.dr, 0);
-    const cr = v.lines.reduce((a, l) => a + l.cr, 0);
-    expect(dr, v.number).toBe(cr);
-  }
-  const tb = trialBalance(d, TENANT);
-  expect(tb.reduce((a, r) => a + r.dr - r.cr, 0)).toBe(0);
-  const gl = recomputeGl(d);
-  expect(gl.size).toBe(d.all("accountBals").length);
-  for (const b of d.all("accountBals")) expect(gl.get(b.id), b.id).toEqual({ dr: b.dr, cr: b.cr });
-  const st = recomputeStock(d);
-  expect(st.size).toBe(d.all("stockBals").length);
-  for (const b of d.all("stockBals")) {
-    expect(st.get(b.id), b.id).toEqual({ qty: b.qty, value: b.value });
-    expect(b.qty).toBeGreaterThanOrEqual(0);
-    if (b.ownerId !== OWN) expect(b.value).toBe(0);
-    if (b.qty === 0) expect(b.value).toBe(0);
-  }
-  for (const key of new Set(ITEM_KINDS.map((k) => INVENTORY_KEY[k]))) {
-    const kinds = ITEM_KINDS.filter((k) => INVENTORY_KEY[k] === key);
-    const stock = d.all("stockBals").reduce((a, b) => (kinds.includes(d.get("items", b.itemId)!.kind) ? a + b.value : a), 0);
-    expect(balance(d, accountByKey(d, TENANT, key).id), key).toBe(stock);
-  }
-}
 
 describe("the seeded world", () => {
   it("keeps every ledger in step", () => checkBooks(db));
@@ -215,7 +190,9 @@ describe("ledgers under load", () => {
       const part = r() < 0.15 ? b.qty : Math.max(1, Math.floor(b.qty * r()));
       const move = r();
       db.tx((tx) => {
+        const at = { itemId: b.itemId, lotId: b.lotId, locationId: b.locationId };
         if (move < 0.4) {
+          drawPkgs(tx, ctx, at, part);
           const value = -postStock(tx, ctx, { date: TODAY, itemId: b.itemId, lotId: b.lotId, locationId: b.locationId, qty: -part, docType: "issue", docId: `i${k}`, reason: "t" });
           if (value > 0) postVoucher(tx, ctx, { entityId: ENT_FAB, type: "stock", date: TODAY, narration: "issue", lines: [{ account: "exp.material", dr: value }, { account: key, cr: value }] });
         } else if (move < 0.7) {
@@ -223,6 +200,7 @@ describe("ledgers under load", () => {
           postStock(tx, ctx, { date: TODAY, itemId: b.itemId, lotId: b.lotId, locationId: b.locationId, qty: part, value, docType: "grn", docId: `g${k}`, reason: "t" });
           postVoucher(tx, ctx, { entityId: ENT_FAB, type: "purchase", date: TODAY, narration: "grn", lines: [{ account: key, dr: value }, { account: "grni", cr: value }] });
         } else {
+          drawPkgs(tx, ctx, at, part, { moveTo: "loc_transit" });
           const value = -postStock(tx, ctx, { date: TODAY, itemId: b.itemId, lotId: b.lotId, locationId: b.locationId, qty: -part, docType: "xfer", docId: `x${k}`, reason: "t" });
           postStock(tx, ctx, { date: TODAY, itemId: b.itemId, lotId: b.lotId, locationId: "loc_transit", qty: part, value, docType: "xfer", docId: `x${k}`, reason: "t" });
         }

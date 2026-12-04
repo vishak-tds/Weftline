@@ -56,7 +56,7 @@ function clean(r: R, f: Field, raw: unknown, tenantId: string): unknown {
   }
 }
 
-const NON_NEGATIVE = new Set(["stdRate", "reorderLevel", "creditLimit", "days", "advanceBp", "gstBp", "decimals", "year", "depthBp"]);
+const NON_NEGATIVE = new Set(["stdRate", "reorderLevel", "creditLimit", "days", "advanceBp", "gstBp", "decimals", "year", "depthBp", "rate"]);
 
 export const saveMaster = command({
   name: "masters.save",

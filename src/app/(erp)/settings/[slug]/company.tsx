@@ -20,7 +20,7 @@ export function Company() {
   const [editing, setEditing] = useState<Entity>();
   return (
     <div className="space-y-4 md:space-y-5">
-      <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
         {entities.map((e) => (
           <Card key={e.id}>
             <CardHead
@@ -35,7 +35,7 @@ export function Company() {
                 )
               }
             />
-            <dl className="grid gap-x-4 gap-y-3 text-[14px] sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-3 text-[14px] sm:grid-cols-2">
               <Pair k="PAN (placeholder)" v={e.pan} />
               <Pair k="CIN" v={e.cin} />
               <Pair k="Registered address" v={e.address} wide />
@@ -60,7 +60,7 @@ export function Company() {
 
       <Card>
         <CardHead title="Modules" sub="Switched-off modules leave navigation and search for everyone in the company." />
-        <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((m) => {
             const on = tenant.modules.includes(m.id);
             const built = m.milestone <= BUILT_MILESTONE;
@@ -102,7 +102,7 @@ function EntityForm({ e, onDone }: { e: Entity; onDone: () => void }) {
     else setErrors(res.fields);
   };
   return (
-    <form noValidate className="grid gap-4" onSubmit={(x) => (x.preventDefault(), save())} onKeyDown={formKeys(save)}>
+    <form noValidate className="grid grid-cols-1 gap-4" onSubmit={(x) => (x.preventDefault(), save())} onKeyDown={formKeys(save)}>
       {(
         [
           ["name", "Name"],
@@ -155,7 +155,7 @@ export function Units() {
           </Button>
         )}
       </div>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {d.units.map((u) => (
           <li key={u.id}>
             <Card className="h-full" data-dept={u.dept}>
@@ -253,7 +253,7 @@ function UnitForm({ draft, entities, onDone }: { draft: UnitDraft; entities: Ent
     </Field>
   );
   return (
-    <form noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)}>
+    <form noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)}>
       {text("name", "Name")}
       {text("code", "Code")}
       <Field label="Company" required>
@@ -312,7 +312,7 @@ function LocForm({ draft, units, onDone }: { draft: LocDraft; units: Unit[]; onD
     else setErrors(res.fields);
   };
   return (
-    <form noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)}>
+    <form noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)}>
       <Field label="Name" required error={errors.name}>
         {(p) => <input {...p} className="input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />}
       </Field>

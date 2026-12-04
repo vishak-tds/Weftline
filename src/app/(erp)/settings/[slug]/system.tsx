@@ -21,7 +21,7 @@ export function ApprovalRules() {
   return (
     <div className="space-y-4">
       <p className="max-w-2xl text-muted">When several rules match, the one with the highest value decides who approves. Rules for orders, purchases and payments appear as those modules arrive.</p>
-      <ul className="grid gap-4 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {rules.map((rule) => (
           <li key={rule.id}>
             <RuleCard rule={rule} roles={roles} />
@@ -40,7 +40,7 @@ function RuleCard({ rule, roles }: { rule: ApprovalRule; roles: { id: string; na
   return (
     <Card className="h-full">
       <CardHead title={rule.label} action={<Toggle label={`${rule.label} in use`} checked={v.active} disabled={!edit} onChange={(active) => setV({ ...v, active })} />} />
-      <fieldset disabled={!edit} className="grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={!edit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Ask for approval">
           {() => (
             <Segmented
@@ -85,7 +85,7 @@ export function Numbering() {
   const { tenant, today } = useMe();
   const { series, entities } = useQuery((r) => ({ series: r.all("series").filter((s) => s.tenantId === tenant.id), entities: r.all("entities").filter((e) => e.tenantId === tenant.id) }), [tenant.id]);
   return (
-    <ul className="grid gap-4 lg:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {series.map((s) => (
         <li key={s.id}>
           <SeriesCard s={s} fy={fyOf(today)} entities={entities} />
@@ -104,7 +104,7 @@ function SeriesCard({ s, fy, entities }: { s: NumberSeries; fy: string; entities
   return (
     <Card className="h-full">
       <CardHead title={s.label} sub="Restarts each financial year, separately for each company" />
-      <fieldset disabled={!edit} className="grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={!edit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Prefix" error={errors.prefix}>
           {(p) => <input {...p} className="input" value={prefix} onChange={(e) => (setPrefix(e.target.value.toUpperCase()), setErrors({}))} />}
         </Field>
@@ -160,7 +160,7 @@ export function Periods() {
     d = monthStart(addDays(d, -1));
   }
   return (
-    <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
       {entities.map((e) => (
         <Card key={e.id}>
           <CardHead title={e.name} sub="A locked month refuses every entry dated in it" />
@@ -273,7 +273,7 @@ export function DemoControls() {
   const rows = useQuery((r) => r.all("dailyReports").length + r.all("audit").length + r.all("items").length + r.all("parties").length, []);
   const total = db.tableNames().reduce((a, t) => a + db.all(t as "items").length, 0);
   return (
-    <div className="grid gap-4 md:gap-5 lg:grid-cols-3" data-rows={rows}>
+    <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-3" data-rows={rows}>
       <Card className="flex flex-col">
         <CardHead icon={<CalendarPlus />} title="Demo date" sub="Everything in the system reads this date" />
         <p className="num text-[34px] leading-none">{fmtDay(today)}</p>

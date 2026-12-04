@@ -1,25 +1,12 @@
-import { addDays, rangeDays, weekday, type Day } from "@/engine/dates";
+import { addDays, weekday, type Day } from "@/engine/dates";
 import { milli } from "@/engine/num";
 import { DEPTS, type Dept } from "@/config/modules";
 import { execute, type AppDb, type Ctx } from "@/domain/core";
 import { EFF_FLOOR, postDailyReport } from "@/domain/daily";
+import { hash, rng } from "./random";
+import { supplyDay } from "./supply";
 
-/** Small seeded generator: the same seed always gives the same mill. */
-export function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const hash = (s: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
+export { rng };
 
 interface Plan {
   unitId: string;
@@ -129,18 +116,12 @@ export function runDay(db: AppDb, day: Day, opts: DayOptions): number {
   return posted;
 }
 
-export function runRange(db: AppDb, from: Day, to: Day, opts: DayOptions): void {
-  for (const d of rangeDays(from, to)) {
-    const last = d === to;
-    runDay(db, d, { ...opts, skip: last ? opts.skip : undefined });
-  }
-}
-
 /** Closes the demo day: fills in anything unreported, then moves the clock to the next morning. */
 export function advanceDay(db: AppDb): { from: Day; to: Day; posted: number } {
   const today = db.get("settings", "demo.today")!.value;
   const next = addDays(today, 1);
   const posted = runDay(db, today, { today: next });
+  supplyDay(db, next, { auto: false });
   db.tx((tx) => {
     tx.put("settings", { id: "demo.today", value: next });
     tx.put("settings", { id: "demo.now", value: `${next}T10:34` });

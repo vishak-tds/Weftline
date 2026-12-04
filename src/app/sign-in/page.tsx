@@ -53,7 +53,7 @@ function SignIn() {
         <div className="mx-auto max-w-[1200px] px-5 pt-9 pb-16 md:px-8">
           <h2 className="text-[26px] font-light">Who would you like to be?</h2>
           <p className="mt-1 text-muted">There are no passwords in the demo. Each person sees only what their role allows, and you can switch at any time.</p>
-          <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {people.map(({ user, role }) => (
               <li key={user.id}>
                 <button type="button" onClick={() => signIn(user.id)} className="card flex h-full w-full items-start gap-3.5 border border-transparent p-4 text-left transition-colors hover:border-mid">

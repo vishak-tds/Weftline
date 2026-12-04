@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { approvalHref, decideApproval } from "@/domain/approvals";
 import { approvalsFor } from "@/domain/overview";
 import type { ApprovalRequest } from "@/domain/schema";
-import "@/domain/masters/commands";
+import "@/domain/all";
 import { fmtMoment } from "@/engine/dates";
 import { fmtMoney0 } from "@/engine/num";
 import { Button, ButtonLink, Drawer, Empty, Field, Pill } from "@/ui/kit";
@@ -45,7 +45,7 @@ export default function ApprovalsPage() {
     { key: "amount", label: "Value", right: true, value: (s) => s.a.amount / 100, cell: (s) => (s.a.amount ? fmtMoney0(s.a.amount) : "–") },
     { key: "by", label: "Asked by", value: (s) => s.by },
     { key: "at", label: "Asked", value: (s) => s.a.at, cell: (s) => fmtMoment(s.a.at) },
-    { key: "role", label: "Decided by role", value: (s) => s.role, wideOnly: true },
+    { key: "role", label: "Decided by role", value: (s) => s.role, wideOnly: true, roomy: true },
     { key: "status", label: "Status", value: (s) => s.a.status, cell: (s) => <Status a={s.a} /> },
   ];
   const href = (v: View) => (v === "mine" ? "/approvals" : `/approvals?view=${v}`);

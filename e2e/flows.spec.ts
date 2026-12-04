@@ -73,7 +73,9 @@ test("a new party in one window reaches the approver in another, without a reloa
   await boss.addInitScript(() => localStorage.setItem("weftline.session", JSON.stringify({ userId: "user_cfo", density: "comfortable" })));
   await boss.goto("/approvals");
   await ready(boss);
-  await expect(boss.getByRole("link", { name: /Waiting for me/ })).toContainText("1");
+  const waiting = boss.getByRole("link", { name: /Waiting for me/ });
+  const before = Number((await waiting.innerText()).replace(/\D/g, ""));
+  expect(before).toBeGreaterThan(0);
 
   await maker.getByRole("button", { name: "New party" }).click();
   const form = maker.getByRole("dialog");
@@ -88,6 +90,7 @@ test("a new party in one window reaches the approver in another, without a reloa
   await expect(maker.getByText("Party saved.")).toBeVisible();
 
   await expect(boss.getByRole("button", { name: "Open New party: Riverbend Looms" })).toBeVisible();
+  await expect(waiting).toContainText(String(before + 1));
   await boss.getByRole("button", { name: "Open New party: Riverbend Looms" }).click();
   await boss.getByRole("button", { name: "Reject" }).click();
   await expect(boss.getByText("Say why you are rejecting it.").first()).toBeVisible();
@@ -111,7 +114,10 @@ test("the palette, the assistant, density and the demo clock work", async ({ pag
 
   await page.goto("/hub/group");
   await ready(page);
-  await page.getByRole("button", { name: "Which department has the lowest efficiency?" }).click();
+  await page.getByRole("button", { name: "How big is our order book?" }).click();
+  await expect(page.getByText(/orders are open, worth/)).toBeVisible();
+  await page.getByRole("textbox", { name: "Ask a question" }).fill("Which department has the lowest efficiency?");
+  await page.keyboard.press("Enter");
   await expect(page.getByText(/furthest below its floor/)).toBeVisible();
   await page.getByRole("textbox", { name: "Ask a question" }).fill("will it rain");
   await page.keyboard.press("Enter");

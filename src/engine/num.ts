@@ -76,5 +76,12 @@ export function fmtQty(q: Milli, dp = 0): string {
   return new Intl.NumberFormat("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp }).format(q / MILLI);
 }
 
+/** Things that are counted, not weighed or measured. */
+const WHOLE = new Set(["pcs", "cone", "doz", "set", "box"]);
+/** Quantity to the precision its unit deserves: whole pieces, two places for weights and lengths. */
+export const fmtQ = (q: Milli, uom: string | undefined): string => fmtQty(q, WHOLE.has(uom ?? "") && q % MILLI === 0 ? 0 : 2);
+/** The same with the unit after it. */
+export const fmtQu = (q: Milli, uom: string | undefined): string => `${fmtQ(q, uom)} ${uom ?? ""}`.trim();
+
 export const fmtPct = (bp: BasisPoints, dp = 1): string => `${(bp / 100).toFixed(dp)}%`;
 export const fmtInt = (n: number): string => INR0.format(n);

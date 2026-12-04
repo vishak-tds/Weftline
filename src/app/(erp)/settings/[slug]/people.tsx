@@ -9,7 +9,7 @@ import { Avatar, Button, Card, Drawer, Field, Modal, Pill, Toggle, cx } from "@/
 import { Choices, formKeys } from "@/ui/form";
 import { List } from "@/ui/list";
 import { useCan, useMe, useQuery, useRun } from "@/ui/provider";
-import { History } from "../../masters/[id]/record";
+import { History } from "@/ui/parts";
 
 /* ---------- users ---------- */
 type UserDraft = Pick<User, "id" | "name" | "title" | "email" | "roleId" | "unitIds" | "active">;
@@ -83,7 +83,7 @@ function UserForm({ draft, roles, units, onDone }: { draft: UserDraft; roles: { 
   };
   const role = roles.find((r) => r.id === v.roleId);
   return (
-    <form noValidate className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)}>
+    <form noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={(e) => (e.preventDefault(), save())} onKeyDown={formKeys(save)}>
       <Field label="Name" required error={errors.name}>
         {(p) => <input {...p} className="input" autoComplete="off" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />}
       </Field>
@@ -152,7 +152,7 @@ export function Roles() {
   if (!role) return null;
   const modules = MODULES.filter((m) => later || m.milestone <= BUILT_MILESTONE);
   return (
-    <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 md:gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
       <Card className="!p-2">
         <label className="block p-2 lg:hidden">
           <span className="sr-only">Role</span>

@@ -11,7 +11,7 @@ import { Card, CardHead, Empty, RoundLink } from "@/ui/kit";
 import { useCan, useMe, useQuery } from "@/ui/provider";
 import { toneAbove } from "@/ui/tone";
 import { fmtMoment } from "@/engine/dates";
-import { AlertList, MiniStat, Stat } from "./parts";
+import { AlertList, MiniStat, Stat } from "@/ui/stats";
 import { PersonRow } from "@/ui/frame";
 
 /** The same colour a department has everywhere else. */
@@ -39,7 +39,7 @@ export function GroupHub({ days, alerts }: { days: number; alerts: Alert[] }) {
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 min-[87rem]:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[87rem]:grid-cols-4">
         <Stat icon={<Activity />} title="On target" href="/daily" hrefLabel="Open daily reports" value={`${met}`} unit={`of ${d.sum.length} departments`} tone={met === d.sum.length ? "good" : met >= 3 ? "warn" : "bad"}>
           <TickBar label={`${met} of ${d.sum.length} departments met target`} value={met} max={d.sum.length} left="Last full day" right={`${aboveFloor} above efficiency floor`} />
         </Stat>
@@ -92,8 +92,8 @@ export function GroupHub({ days, alerts }: { days: number; alerts: Alert[] }) {
         </div>
       </Card>
 
-      <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-2">
-        <div className="grid gap-4 md:gap-5">
+      <div className="grid grid-cols-1 items-start gap-4 md:gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:gap-5">
           <Card>
             <CardHead icon={<TriangleAlert />} title="Needs attention" sub="Worst first" />
             <AlertList alerts={alerts.slice(0, 6)} />
@@ -115,7 +115,7 @@ export function GroupHub({ days, alerts }: { days: number; alerts: Alert[] }) {
             )}
           </Card>
         </div>
-        <div className="grid gap-4 md:gap-5">
+        <div className="grid grid-cols-1 gap-4 md:gap-5">
           <Card>
             <CardHead icon={<Boxes />} title="Stock by stage" sub={`${fmtMoneyShort(stockTotal)} at cost, own stock only`} />
             <HBars label="Stock by stage" rows={d.stock.map((s) => ({ key: s.key, name: s.name, value: s.value, text: fmtMoneyShort(s.value), note: fmtPct(ratioBp(s.value, stockTotal), 0) }))} />
@@ -140,7 +140,7 @@ export function GroupHub({ days, alerts }: { days: number; alerts: Alert[] }) {
           </Card>
         </div>
       </div>
-      <p className="text-[12.5px] text-muted">Stock and cash are the balances at go-live; purchases, production and sales start posting to them as those modules are added. Departments shown: {DEPTS.length}.</p>
+      <p className="text-[12.5px] text-muted">Purchases, transfers, issues and counts already post to stock and the books. Production, sales invoices and payments start posting as those modules are added. Departments shown: {DEPTS.length}.</p>
     </div>
   );
 }

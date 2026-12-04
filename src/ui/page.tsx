@@ -4,13 +4,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, CalendarPlus, CheckCheck, LogOut, RotateCcw, Search, Sparkles } from "lucide-react";
+import { Bell, CalendarPlus, CheckCheck, ChevronDown, LogOut, RotateCcw, Search, Sparkles } from "lucide-react";
 import type { Action, ModuleId, Tint } from "@/config/modules";
+import { AREA_TINT, type AreaId } from "@/config/screens";
 import { BRAND } from "@/config/brand";
 import { fmtDay, fmtMoment, fmtWeekday } from "@/engine/dates";
 import { readNotices } from "@/domain/org/commands";
 import { noticesFor } from "@/domain/overview";
-import { PersonRow, areaOf, useAreas, useUi } from "./frame";
+import { MoreAreas, PersonRow, areaOf, splitAreas, useAreas, useAreaTabs, useUi } from "./frame";
 import { Avatar, Button, Empty, Popover, Segmented, cx } from "./kit";
 import { Icon } from "./icon";
 import { Logo } from "./logo";
@@ -38,6 +39,7 @@ export function Page({
   sub,
   tabs,
   tabsLabel = "Sections",
+  tallTabs = hub,
   activeTab,
   tools,
   aside,
@@ -46,12 +48,15 @@ export function Page({
 }: {
   tint: Tint;
   hub?: boolean;
-  art?: Tint;
+  /** File name of the header picture. */
+  art?: string;
   eyebrow?: ReactNode;
   title: string;
   sub?: ReactNode;
   tabs?: Tab[];
   tabsLabel?: string;
+  /** Tabs with an icon and a live figure, as on the department hubs. */
+  tallTabs?: boolean;
   activeTab?: string;
   tools?: ReactNode;
   aside?: ReactNode;
@@ -87,9 +92,9 @@ export function Page({
           {tools && allowed && <div className="flex flex-wrap items-center gap-2">{tools}</div>}
         </div>
         {tabs && tabs.length > 0 && (
-          <nav aria-label={tabsLabel} className={cx("ftabs mx-auto max-w-[1760px]", hub ? "ftabs-hub" : "ftabs-work")}>
+          <nav aria-label={tabsLabel} className={cx("ftabs mx-auto max-w-[1760px]", tallTabs ? "ftabs-hub" : "ftabs-work")}>
             {tabs.map((t) => (
-              <FolderTab key={t.href} tab={t} on={t.href === current} hub={hub} />
+              <FolderTab key={t.href} tab={t} on={t.href === current} hub={tallTabs} />
             ))}
           </nav>
         )}
@@ -110,6 +115,13 @@ export function Page({
       </main>
     </div>
   );
+}
+
+/** A screen that belongs to an area, with the area's tabs. */
+export function AreaPage({ area, tab, counts, ...rest }: Omit<Parameters<typeof Page>[0], "tint" | "tabs" | "activeTab"> & { area: AreaId; /** Path of the tab this screen sits under. */ tab?: string; counts?: Record<string, number> }) {
+  const path = usePathname();
+  const tabs = useAreaTabs(area);
+  return <Page {...rest} tallTabs={false} tint={AREA_TINT[area]} tabs={counts ? tabs.map((t) => ({ ...t, count: counts[t.href] })) : tabs} activeTab={tab ?? path} />;
 }
 
 function FolderTab({ tab, on, hub }: { tab: Tab; on: boolean; hub?: boolean }) {
@@ -142,6 +154,7 @@ function TopBar() {
   const ui = useUi();
   const here = areaOf(path);
   const { role } = useMe();
+  const { shown, more } = splitAreas(areas, 7);
   const home = role.home.startsWith("/hub") ? role.home : (areas[0]?.href ?? "/");
   return (
     <div className="relative mx-auto flex w-full max-w-[1760px] items-center justify-between gap-4 px-5 pt-4 md:px-8">
@@ -149,13 +162,21 @@ function TopBar() {
         <Logo />
         <span className="font-display text-[20px] font-medium tracking-[-0.01em]">{BRAND.product}</span>
       </Link>
-      <nav aria-label="Main" className="glass absolute left-1/2 hidden -translate-x-1/2 gap-1 rounded-full p-1 xl:flex">
-        {areas.map((a) => (
-          <Link key={a.id} href={a.href} aria-current={here === a.id ? "page" : undefined} className="flex h-9 items-center gap-2 rounded-full px-3.5 text-[14px] font-medium hover:bg-white/50 aria-[current=page]:bg-white aria-[current=page]:shadow-sm">
-            <Icon name={a.icon} size={16} />
+      <nav aria-label="Main" className="glass absolute left-1/2 hidden -translate-x-1/2 gap-0.5 rounded-full p-1 xl:flex min-[92rem]:gap-1">
+        {shown.map((a) => (
+          <Link key={a.id} href={a.href} aria-current={here === a.id ? "page" : undefined} className="flex h-9 items-center gap-2 rounded-full px-3 text-[14px] font-medium hover:bg-white/50 aria-[current=page]:bg-white aria-[current=page]:shadow-sm min-[92rem]:px-3.5">
+            <Icon name={a.icon} size={16} className="hidden min-[92rem]:block" />
             {a.name}
           </Link>
         ))}
+        {more.length > 0 && (
+          <MoreAreas areas={more} here={here}>
+            <button type="button" aria-label="More areas" aria-current={more.some((a) => a.id === here) ? "page" : undefined} className="flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium hover:bg-white/50 aria-[current=page]:bg-white aria-[current=page]:shadow-sm">
+              {more.find((a) => a.id === here)?.name ?? "More"}
+              <ChevronDown size={15} aria-hidden />
+            </button>
+          </MoreAreas>
+        )}
       </nav>
       <div className="flex items-center gap-2">
         <button type="button" onClick={ui.openPalette} aria-label="Search" title="Search (Ctrl+K)" className="glass grid size-10 place-items-center rounded-full hover:bg-white/80">

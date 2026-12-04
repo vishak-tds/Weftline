@@ -26,3 +26,16 @@ export async function ready(page: Page): Promise<void> {
   await expect(page.locator("main h1, header h1").first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(120);
 }
+
+/** Changes who is signed in; the next page opens as that person. Their data stays. */
+export async function become(page: Page, userId: string): Promise<void> {
+  await page.waitForTimeout(400); // let the last change reach the browser's store
+  await page.evaluate((id) => localStorage.setItem("weftline.session", JSON.stringify({ userId: id, density: "comfortable" })), userId);
+}
+
+/** Chooses from one of the searchable lists by its label and a few letters. */
+export async function pick(page: Page, label: string, find: string): Promise<void> {
+  await page.getByRole("button", { name: new RegExp(`^${label}(:|$| [*]$)`) }).first().click();
+  await page.getByPlaceholder("Type to search").fill(find);
+  await page.getByRole("option", { name: new RegExp(find, "i") }).first().click();
+}

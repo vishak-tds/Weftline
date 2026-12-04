@@ -329,6 +329,415 @@ export interface DailyReport extends Row {
   by: string;
 }
 
+/* ---------- sales and merchandising ---------- */
+export interface Currency extends Master {
+  symbol: string;
+  /** Paise for one whole unit. Demo figures, not market rates. */
+  rate: Paise;
+}
+export const SALE_KINDS = ["yarn", "grey", "finished", "garment"] as const;
+export type SaleKind = (typeof SALE_KINDS)[number];
+/** Amount in the smallest part of a document's currency: cents, pence, fils or paise. */
+export type Minor = number;
+
+export interface Inquiry extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  partyId: string;
+  agentId: string;
+  kind: SaleKind;
+  itemId: string;
+  title: string;
+  qty: Milli;
+  currency: string;
+  targetRate: Minor;
+  needBy: Day;
+  source: string;
+  status: "open" | "quoted" | "won" | "lost";
+  lostReason: string;
+  note: string;
+  by: string;
+}
+export interface QuoteLine {
+  id: string;
+  itemId: string;
+  note: string;
+  qty: Milli;
+  rate: Minor;
+  /** Cost build-up per unit, in paise. */
+  material: Paise;
+  making: Paise;
+  trims: Paise;
+  overhead: Paise;
+}
+export interface Quote extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  inquiryId: string;
+  partyId: string;
+  agentId: string;
+  kind: SaleKind;
+  currency: string;
+  fx: Paise;
+  payTermId: string;
+  incoterm: string;
+  validTill: Day;
+  lines: QuoteLine[];
+  revision: number;
+  status: "draft" | "waiting" | "sent" | "accepted" | "lost";
+  note: string;
+  by: string;
+}
+export interface MatrixCell {
+  shadeId: string;
+  size: string;
+  qty: Milli;
+}
+export interface OrderLine {
+  id: string;
+  itemId: string;
+  designId: string;
+  rate: Minor;
+  cells: MatrixCell[];
+}
+export interface SalesOrder extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  partyId: string;
+  agentId: string;
+  commissionBp: BasisPoints;
+  quoteId: string;
+  buyerPo: string;
+  kind: SaleKind;
+  currency: string;
+  fx: Paise;
+  payTermId: string;
+  incoterm: string;
+  destination: string;
+  shipDate: Day;
+  lines: OrderLine[];
+  revision: number;
+  status: "draft" | "waiting" | "confirmed" | "shipped" | "cancelled";
+  confirmedOn: Day;
+  note: string;
+  by: string;
+}
+export interface OrderChange {
+  label: string;
+  from: string;
+  to: string;
+}
+export interface Amendment extends Row {
+  orderId: string;
+  revision: number;
+  date: Day;
+  reason: string;
+  changes: OrderChange[];
+  patch: Pick<SalesOrder, "shipDate" | "lines" | "buyerPo" | "destination" | "payTermId" | "incoterm">;
+  status: "waiting" | "applied" | "rejected";
+  by: string;
+}
+
+/* ---------- product development ---------- */
+export interface Weave {
+  shafts: number;
+  /** Shaft of each end, counted from 0. */
+  threading: number[];
+  /** One string per pick: "1" lifts that shaft. */
+  peg: string[];
+  /** Colours repeat across ends and picks. */
+  warp: string[];
+  weft: string[];
+}
+export interface Design extends Master {
+  kind: "weave" | "print" | "style";
+  partyId: string;
+  itemId: string;
+  season: string;
+  tags: string;
+  weave?: Weave;
+  colours: string[];
+  by: string;
+  createdOn: Day;
+}
+export const SAMPLE_TYPES = ["labdip", "strikeoff", "handloom", "fit", "pp", "shipment"] as const;
+export type SampleType = (typeof SAMPLE_TYPES)[number];
+export interface SampleOption {
+  code: string;
+  note: string;
+  /** Measured colour, hundredths of L*, a*, b*. Lab dips only. */
+  lab?: [number, number, number];
+  recipe: { itemId: string; gpl: Milli }[];
+  decision: "" | "approved" | "rejected";
+}
+export interface SampleRound {
+  round: number;
+  sentOn: Day;
+  courier: string;
+  options: SampleOption[];
+  decidedOn: Day;
+  comment: string;
+  result: "" | "approved" | "rejected";
+}
+export interface Sample extends Row {
+  number: string;
+  type: SampleType;
+  date: Day;
+  partyId: string;
+  orderId: string;
+  itemId: string;
+  shadeId: string;
+  designId: string;
+  size: string;
+  dueOn: Day;
+  status: "requested" | "working" | "sent" | "approved" | "rejected" | "dropped";
+  rounds: SampleRound[];
+  note: string;
+  by: string;
+}
+export interface TechPack extends Row {
+  itemId: string;
+  version: number;
+  status: "draft" | "issued";
+  partyId: string;
+  bom: { id: string; itemId: string; placement: string; perPc: Milli; wastageBp: BasisPoints }[];
+  /** Finished measurements in millimetres, one per size. */
+  measures: { id: string; point: string; tol: number; bySize: Record<string, number> }[];
+  ops: { id: string; name: string; stitch: string; spi: number; smv: Milli }[];
+  wash: string;
+  packing: string;
+  issuedOn: Day;
+  by: string;
+}
+
+/* ---------- procurement ---------- */
+export interface IndentLine {
+  id: string;
+  itemId: string;
+  qty: Milli;
+  ordered: Milli;
+  note: string;
+}
+export interface Indent extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  orderId: string;
+  needBy: Day;
+  reason: string;
+  lines: IndentLine[];
+  status: "waiting" | "approved" | "rejected" | "ordered" | "cancelled";
+  by: string;
+}
+export interface Rfq extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  replyBy: Day;
+  supplierIds: string[];
+  lines: { id: string; itemId: string; qty: Milli; indentId: string; indentLineId: string }[];
+  status: "open" | "awarded" | "cancelled";
+  awardedTo: string;
+  awardReason: string;
+  by: string;
+}
+export interface SupplierQuote extends Row {
+  rfqId: string;
+  partyId: string;
+  date: Day;
+  payTermId: string;
+  freight: Paise;
+  lines: { rfqLineId: string; rate: Paise; leadDays: number }[];
+  note: string;
+}
+export interface PoLine {
+  id: string;
+  itemId: string;
+  qty: Milli;
+  rate: Minor;
+  received: Milli;
+  accepted: Milli;
+  indentId: string;
+  indentLineId: string;
+}
+export interface PurchaseOrder extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  partyId: string;
+  currency: string;
+  fx: Paise;
+  payTermId: string;
+  dueOn: Day;
+  lines: PoLine[];
+  freight: Minor;
+  rfqId: string;
+  contractId: string;
+  orderId: string;
+  status: "waiting" | "open" | "received" | "closed" | "rejected" | "cancelled";
+  note: string;
+  by: string;
+}
+export interface CottonContract extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  partyId: string;
+  itemId: string;
+  station: string;
+  cropYear: string;
+  bales: number;
+  qty: Milli;
+  /** Paise per candy of 355.62 kg. */
+  candyRate: Paise;
+  spec: { staple: number; micMin: number; micMax: number; strength: number; trash: number; moisture: number };
+  deliveries: { month: string; bales: number }[];
+  payTermId: string;
+  status: "waiting" | "open" | "closed" | "rejected" | "cancelled";
+  by: string;
+}
+export interface GateEntry extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  partyId: string;
+  poId: string;
+  challan: string;
+  vehicle: string;
+  driver: string;
+  gross: Milli;
+  tare: Milli;
+  inAt: Moment;
+  outAt: Moment;
+  status: "inside" | "received" | "left";
+  by: string;
+}
+export interface GrnLine {
+  id: string;
+  poLineId: string;
+  itemId: string;
+  lotId: string;
+  qty: Milli;
+  rejected: Milli;
+  reason: string;
+  value: Paise;
+  /** Sent back out of the rejected quantity. */
+  returned: Milli;
+  /** Sent back out of the accepted quantity. */
+  returnedGood: Milli;
+}
+export interface Grn extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  locationId: string;
+  partyId: string;
+  poId: string;
+  gateId: string;
+  challan: string;
+  lines: GrnLine[];
+  voucherId: string;
+  status: "posted" | "cancelled";
+  by: string;
+}
+export interface PurchaseReturn extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  partyId: string;
+  grnId: string;
+  lines: { grnLineId: string; itemId: string; qty: Milli; rejected: boolean; value: Paise }[];
+  reason: string;
+  vehicle: string;
+  voucherId: string;
+  by: string;
+}
+
+/* ---------- inventory documents ---------- */
+export interface StockLine {
+  itemId: string;
+  lotId: string;
+  qty: Milli;
+  value: Paise;
+  /** Quantity that reached the other end of a transfer. */
+  received?: Milli;
+  /** Packages that travelled on this line. */
+  pkgIds?: string[];
+}
+export interface Transfer extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  fromId: string;
+  toId: string;
+  lines: StockLine[];
+  vehicle: string;
+  status: "sent" | "received";
+  receivedOn: Day;
+  voucherId: string;
+  note: string;
+  by: string;
+}
+export interface StockIssue extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  locationId: string;
+  purpose: "production" | "maintenance" | "sampling" | "other";
+  orderId: string;
+  lines: StockLine[];
+  voucherId: string;
+  note: string;
+  by: string;
+}
+export interface Reservation extends Row {
+  date: Day;
+  orderId: string;
+  itemId: string;
+  lotId: string;
+  locationId: string;
+  qty: Milli;
+  used: Milli;
+  status: "active" | "released" | "used";
+  by: string;
+}
+export interface StockCount extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  locationId: string;
+  lines: { itemId: string; lotId: string; book: Milli; rateValue: Paise; counted: Milli | null; reason: string }[];
+  status: "counting" | "waiting" | "posted" | "rejected" | "cancelled";
+  voucherId: string;
+  by: string;
+}
+export interface GatePass extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  partyId: string;
+  returnable: boolean;
+  purpose: string;
+  backBy: Day;
+  vehicle: string;
+  lines: { id: string; what: string; uom: string; qty: Milli; returned: Milli }[];
+  status: "out" | "closed";
+  by: string;
+}
+
 /** A type (not an interface) so it satisfies the engine's string-keyed constraint. */
 export type Schema = {
   tenants: Tenant;
@@ -367,6 +776,27 @@ export type Schema = {
   vouchers: Voucher;
   accountBals: AccountBal;
   dailyReports: DailyReport;
+  currencies: Currency;
+  inquiries: Inquiry;
+  quotes: Quote;
+  salesOrders: SalesOrder;
+  amendments: Amendment;
+  designs: Design;
+  samples: Sample;
+  techPacks: TechPack;
+  indents: Indent;
+  rfqs: Rfq;
+  supplierQuotes: SupplierQuote;
+  purchaseOrders: PurchaseOrder;
+  contracts: CottonContract;
+  gateEntries: GateEntry;
+  grns: Grn;
+  purchaseReturns: PurchaseReturn;
+  transfers: Transfer;
+  stockIssues: StockIssue;
+  reservations: Reservation;
+  stockCounts: StockCount;
+  gatePasses: GatePass;
 };
 export type TableName = keyof Schema & string;
 
@@ -399,7 +829,7 @@ export const TABLES: TableDefs<Schema> = {
   settings: {},
   counters: {},
   lots: { indexes: { item: (r) => r.itemId } },
-  pkgs: { indexes: { code: (r) => r.code, lot: (r) => r.lotId } },
+  pkgs: { indexes: { code: (r) => r.code, lot: (r) => r.lotId, item: (r) => r.itemId } },
   pkgLinks: { indexes: { from: (r) => r.fromId, to: (r) => r.toId } },
   stockMoves: { indexes: { item: (r) => r.itemId, doc: (r) => `${r.docType}|${r.docId}` } },
   stockBals: { indexes: { item: (r) => r.itemId, location: (r) => r.locationId } },
@@ -407,4 +837,25 @@ export const TABLES: TableDefs<Schema> = {
   vouchers: { indexes: { ref: (r) => `${r.refType}|${r.refId}`, entity: (r) => r.entityId } },
   accountBals: { indexes: { entity: (r) => r.entityId, account: (r) => r.accountId } },
   dailyReports: { indexes: { deptDate: (r) => `${r.dept}|${r.date}`, date: (r) => r.date, unit: (r) => r.unitId } },
+  currencies: {},
+  inquiries: { indexes: { party: (r) => r.partyId } },
+  quotes: { indexes: { inquiry: (r) => r.inquiryId || undefined, party: (r) => r.partyId } },
+  salesOrders: { indexes: { party: (r) => r.partyId, quote: (r) => r.quoteId || undefined, status: (r) => r.status } },
+  amendments: { indexes: { order: (r) => r.orderId } },
+  designs: {},
+  samples: { indexes: { order: (r) => r.orderId || undefined, status: (r) => r.status } },
+  techPacks: { indexes: { item: (r) => r.itemId } },
+  indents: { indexes: { order: (r) => r.orderId || undefined, status: (r) => r.status } },
+  rfqs: {},
+  supplierQuotes: { indexes: { rfq: (r) => r.rfqId, party: (r) => r.partyId } },
+  purchaseOrders: { indexes: { party: (r) => r.partyId, status: (r) => r.status, contract: (r) => r.contractId || undefined, order: (r) => r.orderId || undefined } },
+  contracts: { indexes: { party: (r) => r.partyId } },
+  gateEntries: { indexes: { po: (r) => r.poId || undefined, status: (r) => r.status } },
+  grns: { indexes: { po: (r) => r.poId, party: (r) => r.partyId, gate: (r) => r.gateId || undefined } },
+  purchaseReturns: { indexes: { grn: (r) => r.grnId, party: (r) => r.partyId } },
+  transfers: { indexes: { status: (r) => r.status } },
+  stockIssues: { indexes: { order: (r) => r.orderId || undefined } },
+  reservations: { indexes: { item: (r) => r.itemId, order: (r) => r.orderId } },
+  stockCounts: { indexes: { status: (r) => r.status } },
+  gatePasses: { indexes: { status: (r) => r.status } },
 };

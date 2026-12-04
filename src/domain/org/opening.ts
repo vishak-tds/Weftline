@@ -12,7 +12,7 @@ export const postOpening = command({
     entityId: z.string(),
     date: zDay,
     stock: z.array(z.object({ itemId: z.string(), locationId: z.string(), lot: z.string().min(1), qty: zPos, value: zNonNeg })),
-    balances: z.array(z.object({ account: z.string(), dr: zNonNeg, cr: zNonNeg })),
+    balances: z.array(z.object({ account: z.string(), dr: zNonNeg, cr: zNonNeg, partyId: z.string().optional() })),
   }),
   run: (tx, i, ctx) => {
     must(tx, "entities", i.entityId);
@@ -29,7 +29,7 @@ export const postOpening = command({
       inv.set(key, (inv.get(key) ?? 0) + s.value);
     }
     const lines: PostLine[] = [...inv.entries()].map(([account, dr]) => ({ account, dr }));
-    for (const b of i.balances) lines.push({ account: b.account, dr: b.dr, cr: b.cr });
+    for (const b of i.balances) lines.push({ account: b.account, partyId: b.partyId, dr: b.dr, cr: b.cr });
     const gap = lines.reduce((a, l) => a + (l.dr ?? 0) - (l.cr ?? 0), 0);
     if (gap > 0) lines.push({ account: "equity.opening", cr: gap });
     if (gap < 0) lines.push({ account: "equity.opening", dr: -gap });

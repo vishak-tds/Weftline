@@ -11,7 +11,7 @@ import { FigureTable, Gauge, HBars, LineChart, MachineWall, SERIES, TickBar, Tic
 import { ButtonLink, Card, CardHead, Pill, RoundLink, Segmented } from "@/ui/kit";
 import { useCan, useMe, useQuery } from "@/ui/provider";
 import { toneAbove, toneBelow } from "@/ui/tone";
-import { AlertList, Change, MiniStat, Stat } from "./parts";
+import { AlertList, Change, MiniStat, Stat } from "@/ui/stats";
 
 export function DeptHub({ dept, days, alerts }: { dept: Dept; days: number; alerts: Alert[] }) {
   const { user, today } = useMe();
@@ -58,7 +58,7 @@ export function DeptHub({ dept, days, alerts }: { dept: Dept; days: number; aler
 
   return (
     <div className="space-y-4 md:space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 min-[87rem]:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[87rem]:grid-cols-4">
         <Stat icon={<Activity />} title="Output" href={`/daily?dept=${dept}`} hrefLabel="Open daily reports" value={fmtQty(now.qty)} unit={info.uom} tone={toneAbove(targetBp, 10_000, 300)}>
           <TickBar label={`${fmtPct(targetBp)} of target`} value={now.qty} max={Math.max(now.target, now.qty) * 1.04} goal={now.target} left={`${fmtPct(targetBp)} of target`} right={`Target ${fmtQty(now.target)}`} />
         </Stat>
@@ -128,7 +128,7 @@ export function DeptHub({ dept, days, alerts }: { dept: Dept; days: number; aler
         </div>
       </Card>
 
-      <div className="grid gap-4 md:gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
         <Card>
           <CardHead icon={<OctagonPause />} title="Where time goes" sub={`Machine minutes lost, ${days} days`} />
           <HBars label="Stop reasons" rows={d.stops.map((s) => ({ key: s.reasonId, name: s.name, value: s.minutes, text: `${fmtInt(Math.round(s.minutes / 60))} h`, note: fmtPct(s.shareBp, 0) }))} />
