@@ -13,6 +13,7 @@ import { seedMasters, seedParties } from "./masters";
 import { runDay } from "./generate";
 import { makeKit, seedDesigns, seedOrders, seedSamples, seedTechPacks, type Events } from "./orders";
 import { seedCotton, seedCounts, seedOrderBuying, seedPackages } from "./stock";
+import { floorDay, floorMorning } from "./floor";
 import { supplyDay } from "./supply";
 
 export const ctxFor = (userId: string, day: string, time = "10:00"): Ctx => ({ tenantId: TENANT, userId, today: day, now: `${day}T${time}` });
@@ -20,7 +21,8 @@ export const ctxFor = (userId: string, day: string, time = "10:00"): Ctx => ({ t
 const L = 100_000;
 
 /** Builds the whole demo world from nothing, using the commands the screens use. */
-export function buildWorld(): AppDb {
+export function buildWorld(opts: { floor?: boolean } = {}): AppDb {
+  const floor = opts.floor ?? true;
   const db = new Db<Schema>(TABLES);
   bootstrap(db);
   const admin = ctxFor("user_admin", GO_LIVE);
@@ -52,13 +54,13 @@ export function buildWorld(): AppDb {
         line("FB-MOD", "loc_spn_bale", "MOD-2606", 12_000, 232),
         line("Y-40CW", "loc_wvg_yarn", "26H041", 24_600, 312),
         line("Y-40CF", "loc_wvg_yarn", "26H038", 18_200, 300),
-        line("Y-60CW", "loc_wvg_yarn", "26H029", 9_800, 386),
-        line("Y-60CF", "loc_wvg_yarn", "26H031", 7_400, 370),
-        line("Y-16CD", "loc_wvg_yarn", "26H017", 8_600, 228),
-        line("Y-20OE", "loc_wvg_yarn", "26H019", 9_200, 200),
-        line("Y-2-80", "loc_wvg_yarn", "26H022", 2_900, 540),
-        line("Y-30KH", "loc_knt_yarn", "26H044", 16_400, 274),
-        line("Y-20KH", "loc_knt_yarn", "26H043", 8_800, 258),
+        line("Y-60CW", "loc_wvg_yarn", "26H029", 17_200, 386),
+        line("Y-60CF", "loc_wvg_yarn", "26H031", 10_600, 370),
+        line("Y-16CD", "loc_wvg_yarn", "26H017", 16_400, 228),
+        line("Y-20OE", "loc_wvg_yarn", "26H019", 15_400, 200),
+        line("Y-2-80", "loc_wvg_yarn", "26H022", 4_200, 540),
+        line("Y-30KH", "loc_knt_yarn", "26H044", 36_000, 274),
+        line("Y-20KH", "loc_knt_yarn", "26H043", 22_000, 258),
         line("Y-30OR", "loc_knt_yarn", "26H046", 5_200, 306),
         line("G-POP40", "loc_wvg_grey", "GP40-311", 284_000, 64.5),
         line("G-POP60", "loc_wvg_grey", "GP60-118", 146_000, 86),
@@ -90,8 +92,8 @@ export function buildWorld(): AppDb {
         line("C-GLAUB", "loc_prc_dye", "GS-590", 41_000, 13.5),
         line("C-SOFT", "loc_prc_dye", "SF-210", 6_800, 164),
         line("C-WET", "loc_prc_dye", "WT-140", 5_100, 90),
-        line("S-STARCH", "loc_wvg_stores", "MS-090", 11_000, 57),
-        line("S-PVA", "loc_wvg_stores", "PV-044", 3_800, 170),
+        line("S-STARCH", "loc_wvg_stores", "MS-090", 18_500, 57),
+        line("S-PVA", "loc_wvg_stores", "PV-044", 6_200, 170),
         line("SP-TRV", "loc_spn_stores", "SP-01", 180_000, 0.6),
         line("SP-TAPE", "loc_spn_stores", "SP-02", 1_150, 63),
         line("SP-HEALD", "loc_wvg_stores", "SP-03", 96_000, 1.1),
@@ -180,9 +182,11 @@ export function buildWorld(): AppDb {
   for (const day of rangeDays(addDays(GO_LIVE, 2), yesterday)) {
     for (const f of events.get(day) ?? []) f(day);
     if (day >= addDays(GO_LIVE, 3)) runDay(db, day, { today: TODAY, skip: day === yesterday ? (dept, shift) => dept === "knitting" && shift === "C" : undefined });
+    if (floor) floorDay(db, day, { auto: true, unreported: day === yesterday ? "C" : undefined });
     supplyDay(db, day, { auto: true });
   }
   for (const f of events.get(TODAY) ?? []) f(TODAY);
+  if (floor) floorMorning(db, TODAY);
 
   // Two parties waiting for a decision, so the approvals inbox has real work in it.
   const party = (userId: string, time: string, values: Record<string, unknown>) =>

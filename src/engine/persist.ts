@@ -4,6 +4,7 @@
  */
 import { clear, createStore, entries, get, set, setMany } from "idb-keyval";
 import { Db, type Change, type BaseRow, type TableDefs } from "./db";
+import { unpack, type Packed } from "./pack";
 
 const CHANNEL = "weftline";
 /** Tells this window's own messages from those of others. */
@@ -36,7 +37,7 @@ export async function loadDb<S>(defs: TableDefs<S>, seedVersion: string, seedUrl
   const res = await fetch(seedUrl);
   if (!res.ok) throw new Error(`The demo data could not be loaded (${res.status}).`);
   const db = new Db<S>(defs);
-  db.load((await res.json()) as Record<string, BaseRow[]>);
+  db.load(unpack((await res.json()) as Record<string, Packed>));
 
   const saved: Change[] = [];
   for (const [key, row] of await entries<string, BaseRow | null>(store())) {
@@ -53,6 +54,9 @@ function connect<S>(db: Db<S>): () => void {
   const channel = new BroadcastChannel(CHANNEL);
   let queue = new Map<string, BaseRow | null>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let writing = 0;
+  // While changes are waiting or being written, the page says so, so a reload can wait for them.
+  const mark = () => document.documentElement.toggleAttribute("data-saving", queue.size > 0 || writing > 0);
 
   const flush = () => {
     clearTimeout(timer);
@@ -60,12 +64,17 @@ function connect<S>(db: Db<S>): () => void {
     if (queue.size === 0 || resetting) return;
     const batch = [...queue.entries()];
     queue = new Map();
-    void setMany(batch, store());
+    writing++;
+    void setMany(batch, store()).finally(() => {
+      writing--;
+      mark();
+    });
   };
   const off = db.subscribe((changes, local) => {
     if (!local) return;
     for (const c of changes) queue.set(`${c.table}/${c.id}`, c.row);
     channel.postMessage({ from: ME, changes } satisfies Message);
+    mark();
     timer ??= setTimeout(flush, 40);
   });
   channel.onmessage = (e: MessageEvent<Message>) => {

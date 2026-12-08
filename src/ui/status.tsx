@@ -19,6 +19,16 @@ const MAP = {
   reservation: { active: ["info", "Held"], released: ["plain", "Released"], used: ["good", "Used"] },
   count: { counting: ["info", "Counting"], waiting: ["warn", "Waiting for approval"], posted: ["good", "Posted"], rejected: ["bad", "Rejected"], cancelled: ["plain", "Cancelled"] },
   gatepass: { out: ["warn", "Out"], closed: ["plain", "Closed"] },
+  production: { posted: ["good", "Posted"], reversed: ["bad", "Taken back"] },
+  spinlot: { running: ["info", "Running"], closed: ["plain", "Closed"] },
+  lab: { ok: ["good", "Within limits"], watch: ["warn", "Near a limit"], out: ["bad", "Outside limits"] },
+  warpset: { warped: ["warn", "Warped, to size"], ready: ["good", "On beams"], cancelled: ["bad", "Taken back"] },
+  beam: { store: ["good", "In store"], planned: ["info", "Planned"], running: ["plain", "On a loom"] },
+  grade: { A: ["good", "A"], B: ["warn", "B"], C: ["bad", "C"], hold: ["warn", "On hold"] },
+  knitrun: { planned: ["plain", "Planned"], running: ["info", "Running"], done: ["good", "Finished"], cancelled: ["bad", "Cancelled"] },
+  breakdown: { open: ["bad", "Not taken up"], working: ["warn", "Being repaired"], closed: ["good", "Closed"] },
+  check: { open: ["warn", "Open"], closed: ["good", "Closed"] },
+  machine: { running: ["good", "Running"], stopped: ["bad", "Stopped"], maintenance: ["warn", "Maintenance"] },
   pkg: { open: ["good", "In stock"], used: ["plain", "Used"], shipped: ["plain", "Shipped"] },
 } as const satisfies Record<string, Record<string, readonly [Tone, string]>>;
 

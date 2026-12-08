@@ -24,6 +24,16 @@ describe("assistant", () => {
     const weaver = db.get("users", "user_weave")!;
     expect(ask(db, weaver, today, "What is our cash position?").text).toContain("does not include");
   });
+  it("knows what a machine code is doing", () => {
+    const a = ask(db, user, today, "Where is KM-20?", `${today}T11:00`);
+    expect(a.text).toMatch(/KM-20.*broken down/);
+    expect(a.href).toContain("/make/breakdowns?id=");
+  });
+  it("answers floor questions with the demo clock", () => {
+    const a = ask(db, user, today, "Which machines have broken down?", `${today}T11:00`);
+    expect(a.rows?.length ?? 0).toBeGreaterThan(0);
+    for (const row of a.rows ?? []) expect(row[2]).not.toMatch(/^-/);
+  });
   it("finds an item by name", () => {
     const a = ask(db, user, today, "How much 40s combed yarn do we have?");
     expect(a.rows?.length ?? 0).toBeGreaterThan(0);

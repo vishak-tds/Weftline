@@ -12,11 +12,11 @@ import type { Entity, Party, Unit, Weave } from "@/domain/schema";
 import type { PdfDoc, PdfSection } from "./pdf";
 
 /** What each document says. Drawing is in pdf.ts, so the words can be tested without a page. */
-const FOOT = `Made with ${BRAND.product}. Demonstration document for a fictional company.`;
+export const FOOT = `Made with ${BRAND.product}. Demonstration document for a fictional company.`;
 const qty = (n: number, uom: string): string => `${fmtQty(n, uom === "pcs" ? 0 : 2)} ${uom}`;
-const company = (e: Entity, u?: Unit): PdfDoc["from"] => ({ name: e.name, lines: [u ? `${u.name}, ${u.city}, ${u.state}` : e.address, [u?.gstin ? `GSTIN ${u.gstin}` : "", `PAN ${e.pan}`, `CIN ${e.cin}`].filter(Boolean).join(" · ")] });
+export const company = (e: Entity, u?: Unit): PdfDoc["from"] => ({ name: e.name, lines: [u ? `${u.name}, ${u.city}, ${u.state}` : e.address, [u?.gstin ? `GSTIN ${u.gstin}` : "", `PAN ${e.pan}`, `CIN ${e.cin}`].filter(Boolean).join(" · ")] });
 const partyLines = (p: Party): string[] => [[p.city, p.state, p.country].filter((x, i, a) => x && a.indexOf(x) === i).join(", "), p.contact, p.gstin ? `GSTIN ${p.gstin}` : "", p.email];
-const person = (r: R, id: string): string => r.get("users", id)?.name ?? "System";
+export const person = (r: R, id: string): string => r.get("users", id)?.name ?? "System";
 const term = (r: R, id: string): string => r.get("payTerms", id)?.name ?? "";
 const itemName = (r: R, id: string): string => {
   const i = must(r, "items", id);

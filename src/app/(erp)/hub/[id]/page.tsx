@@ -6,9 +6,10 @@ import { HUB_IDS, hubIcon, hubName, type HubId } from "@/config/screens";
 import { fmtPct } from "@/engine/num";
 import { groupSummary } from "@/domain/overview";
 import { productionAlerts } from "@/domain/daily";
+import { floorAlerts } from "@/domain/floor/queries";
 import { AssistantPanel } from "@/ui/assistant";
 import { Chip, Page, type Tab } from "@/ui/page";
-import { useMe, useQuery } from "@/ui/provider";
+import { useMe, useNow, useQuery } from "@/ui/provider";
 import { GroupHub } from "./group";
 import { DeptHub } from "./dept";
 
@@ -20,12 +21,14 @@ const PERIODS = [
 
 export default function HubPage() {
   const { id } = useParams<{ id: string }>();
-  const { user, today } = useMe();
+  const { user, today, tenant } = useMe();
+  const now = useNow();
   const [days, setDays] = useState(14);
   const { tabs, met, total, alerts } = useQuery(
     (r) => {
       const all = groupSummary(r, today, 1);
-      const alerts = productionAlerts(r, today);
+      const rank = { bad: 0, warn: 1, info: 2 };
+      const alerts = [...floorAlerts(r, tenant.id, today, now), ...productionAlerts(r, today)].sort((a, b) => rank[a.tone] - rank[b.tone]);
       const met = all.filter((x) => x.targetBp >= 10_000).length;
       const tabs = HUB_IDS.map((h): Tab => {
         const d = all.find((x) => x.dept === h);
@@ -33,7 +36,7 @@ export default function HubPage() {
       });
       return { tabs, met, total: all.length, alerts };
     },
-    [today],
+    [today, now, tenant.id],
   );
   if (!(HUB_IDS as readonly string[]).includes(id)) notFound();
   const hub = id as HubId;

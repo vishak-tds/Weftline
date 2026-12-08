@@ -1,21 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
+  cappedPoints,
+  clothFromWarp,
   coverFactor,
+  cvPct,
   deltaE76,
+  faultPoints,
   fourPointScore,
   gramsPerMetre,
+  knitKgPerHour,
   labToHex,
   loomMetresPerHour,
+  loomPicks,
+  metresPerKg,
+  needleCount,
   neToDenier,
   neToNm,
   neToTex,
+  picksToMetres,
   resultantNe,
   ringGramsPerSpindle,
+  rollMetres,
   texToNe,
   tightnessFactor,
   warpGramsPerMetre,
   weftGramsPerMetre,
+  weightedMean,
   wovenGsm,
+  yarnKg,
   type WovenSpec,
 } from "./calc";
 
@@ -77,5 +89,61 @@ describe("knits, spinning, inspection, colour", () => {
     expect(labToHex([0, 0, 0])).toBe("#000000");
     expect(labToHex([53.24, 80.09, 67.2])).toBe("#ff0000");
     expect(labToHex([32.3, 79.19, -107.86])).toBe("#0000ff");
+  });
+});
+
+describe("warps, looms and knitting machines", () => {
+  it("weighs a warp set", () => {
+    // 8,316 ends x 1,500 m x 14.7635 tex / 1e6 = 184.16 kg
+    expect(yarnKg(8316, 1500, 40)).toBeCloseTo(184.16, 2);
+    expect(metresPerKg(8316, 40) * 184.16).toBeCloseTo(1500, 0);
+  });
+  it("loses the crimp", () => {
+    expect(clothFromWarp(1620, 8)).toBeCloseTo(1500, 9); // 1620 / 1.08
+  });
+  it("turns picks into cloth", () => {
+    // 850 rpm x 480 min x 90% = 367,200 picks; at 72 per inch, 2,834.65 per metre = 129.54 m
+    expect(loomPicks(850, 480, 90)).toBeCloseTo(367_200, 6);
+    expect(picksToMetres(367_200, 72)).toBeCloseTo(129.54, 2);
+  });
+  it("counts needles", () => {
+    expect(needleCount(30, 28)).toBe(2638); // pi x 30 x 28 = 2,638.9, rounded to a pair
+  });
+  it("gives knitting output", () => {
+    // 26 rpm x 60 x 96 feeders x 2,638 needles x 2.8 mm = 1,106,174 m; x 19.685 tex / 1e6 = 21.775 kg at 100%
+    expect(knitKgPerHour(26, 96, 2638, 2.8, 30, 100)).toBeCloseTo(21.77, 1);
+    // The published form (Spencer): l x pi x D x G x F x rpm x 60 / (10 x 2.54 x 36 x 840 x Ne x 2.2046)
+    const spencer = (2.8 * 2638 * 96 * 26 * 60) / (10 * 2.54 * 36 * 840 * 30 * 2.2046);
+    expect(knitKgPerHour(26, 96, 2638, 2.8, 30, 100)).toBeCloseTo(spencer, 1);
+  });
+  it("gives the length of a roll", () => {
+    // 22 kg at 160 g/m2 and 72 in (1.8288 m): 22,000 / 292.6 = 75.19 m
+    expect(rollMetres(22, 160, 72)).toBeCloseTo(75.19, 2);
+  });
+});
+
+/** Four-point rules as published by Cotton Incorporated (cottoninc.com, "defect classifications") after ASTM D5430. */
+describe("four-point inspection", () => {
+  it("gives points by length", () => {
+    expect([76.2, 76.3, 152.4, 152.5, 228.6, 228.7].map(faultPoints)).toEqual([1, 2, 2, 3, 3, 4]);
+  });
+  it("never gives a yard more than four", () => {
+    expect(cappedPoints([{ at: 10.2, points: 3 }, { at: 10.4, points: 3 }, { at: 20, points: 2 }])).toBe(6);
+  });
+  it("agrees with a published example", () => {
+    // 30 points on 135 yd of 58 in cloth: 30 x 36 x 100 / (135 x 58) = 13.79
+    expect(fourPointScore(30, 135 * 0.9144, 58)).toBeCloseTo(13.79, 2);
+  });
+});
+
+describe("averages", () => {
+  it("weights by quantity", () => {
+    expect(weightedMean([{ v: 4, w: 100 }, { v: 5, w: 300 }])).toBe(4.75);
+    expect(weightedMean([])).toBe(0);
+  });
+  it("measures spread", () => {
+    // mean 5, squared differences 9+1+1+1+0+0+4+16 = 32, over 7, root 2.138, /5 = 42.76%
+    expect(cvPct([2, 4, 4, 4, 5, 5, 7, 9])).toBeCloseTo(42.76, 2);
+    expect(cvPct([4])).toBe(0);
   });
 });

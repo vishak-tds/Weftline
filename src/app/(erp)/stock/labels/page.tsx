@@ -5,7 +5,8 @@ import { Barcode, Printer, ScanLine } from "lucide-react";
 import { fmtDay } from "@/engine/dates";
 import { fmtQu } from "@/engine/num";
 import { PKG_NAME, attrFacts, findPkg } from "@/domain/inventory/packages";
-import type { Pkg } from "@/domain/schema";
+import { KIND_NAME } from "@/domain/production/post";
+import type { Pkg, Production } from "@/domain/schema";
 import { code128, qrCode } from "@/outputs/codes";
 import { download } from "@/outputs/csv";
 import { LABEL_SIZES, type Label, type LabelSize } from "@/outputs/labels";
@@ -15,7 +16,7 @@ import { AreaPage } from "@/ui/page";
 import { useParam } from "@/ui/parts";
 import { useMe, useQuery, useToast } from "@/ui/provider";
 
-type By = "grn" | "lot" | "code";
+type By = "grn" | "made" | "lot" | "code";
 const PREVIEWS = 6;
 
 export default function LabelsPage() {
@@ -24,29 +25,41 @@ export default function LabelsPage() {
   const [grn, setGrn] = useParam("grn");
   const [lot, setLot] = useParam("lot");
   const [code] = useParam("code");
-  const [by, setBy] = useState<By>(code ? "code" : lot ? "lot" : "grn");
+  const [made, setMade] = useParam("made");
+  const [by, setBy] = useState<By>(code ? "code" : made ? "made" : lot ? "lot" : "grn");
   const [codes, setCodes] = useState(code);
   const [off, setOff] = useState<string[]>([]);
   const [size, setSize] = useState<LabelSize>("sheet");
   const [busy, setBusy] = useState(false);
   const typed = useMemo(() => codes.split(/[\s,;]+/).filter(Boolean), [codes]);
-  const { grns, grnId, lots, pkgs, missing } = useQuery(
+  const { grns, grnId, mades, madeId, lots, pkgs, missing } = useQuery(
     (r) => {
       const open = r.all("pkgs").filter((k) => k.tenantId === tenant.id && k.status === "open");
       const perLot = new Map<string, number>();
       const perGrn = new Map<string, number>();
+      const perMade = new Map<string, number>();
       for (const k of open) {
         perLot.set(k.lotId, (perLot.get(k.lotId) ?? 0) + 1);
+        if (k.madeIn) perMade.set(k.madeIn, (perMade.get(k.madeIn) ?? 0) + 1);
         const g = String(k.attrs.grn ?? "");
         if (g) perGrn.set(g, (perGrn.get(g) ?? 0) + 1);
       }
       const grns = r.all("grns").filter((g) => g.tenantId === tenant.id && perGrn.has(g.number)).sort((a, b) => (a.number < b.number ? 1 : -1));
       // Nothing asked for: the newest receipt is the likeliest.
       const chosen = r.get("grns", grn) ?? grns[0];
+      // Production entries that left labelled packages, newest first.
+      const entries = [...perMade.keys()]
+        .map((id) => r.get("productions", id))
+        .filter((p): p is Production => !!p && p.status === "posted")
+        .sort((a, b) => (a.date === b.date ? (a.number < b.number ? 1 : -1) : a.date < b.date ? 1 : -1))
+        .slice(0, 80);
+      const entry = r.get("productions", made) ?? entries[0];
       const found = typed.map((t) => findPkg(r, tenant.id, t));
-      const pkgs = by === "grn" ? (chosen ? open.filter((k) => k.attrs.grn === chosen.number) : []) : by === "lot" ? (lot ? open.filter((k) => k.lotId === lot) : []) : [...new Map(found.filter((k): k is Pkg => !!k).map((k) => [k.id, k])).values()];
+      const pkgs = by === "grn" ? (chosen ? open.filter((k) => k.attrs.grn === chosen.number) : []) : by === "made" ? (entry ? open.filter((k) => k.madeIn === entry.id) : []) : by === "lot" ? (lot ? open.filter((k) => k.lotId === lot) : []) : [...new Map(found.filter((k): k is Pkg => !!k).map((k) => [k.id, k])).values()];
       return {
         grnId: chosen?.id ?? "",
+        madeId: entry?.id ?? "",
+        mades: entries.map((p) => ({ value: p.id, label: p.number, note: `${KIND_NAME[p.kind]}, ${perMade.get(p.id)} packages, ${fmtDay(p.date)} shift ${p.shift}` })),
         grns: grns.map((g) => ({ value: g.id, label: g.number, note: `${perGrn.get(g.number)} packages, ${fmtDay(g.date)}, ${r.get("parties", g.partyId)?.name}` })),
         lots: r
           .all("lots")
@@ -62,7 +75,7 @@ export default function LabelsPage() {
         missing: by === "code" ? typed.filter((_, i) => !found[i]) : [],
       };
     },
-    [tenant.id, by, grn, lot, typed],
+    [tenant.id, by, grn, made, lot, typed],
   );
   const on = pkgs.filter((x) => !off.includes(x.k.id));
   const make = async () => {
@@ -95,8 +108,9 @@ export default function LabelsPage() {
         <Card className="xl:sticky xl:top-5">
           <CardHead icon={<Barcode />} title="Which packages" />
           <div className="space-y-4">
-            <Segmented label="Choose packages by" value={by} onChange={(x) => (setBy(x), setOff([]))} options={[{ value: "grn", label: "Receipt" }, { value: "lot", label: "Lot" }, { value: "code", label: "Codes" }]} />
+            <Segmented label="Choose packages by" value={by} onChange={(x) => (setBy(x), setOff([]))} options={[{ value: "grn", label: "Receipt" }, { value: "made", label: "Made" }, { value: "lot", label: "Lot" }, { value: "code", label: "Codes" }]} />
             {by === "grn" && <FPick label="Goods receipt" options={grns} value={grnId} onChange={(x) => (setGrn(x), setOff([]))} />}
+            {by === "made" && <FPick label="Production entry" options={mades} value={madeId} onChange={(x) => (setMade(x), setOff([]))} />}
             {by === "lot" && <FPick label="Lot" options={lots} value={lot} onChange={(x) => (setLot(x), setOff([]))} />}
             {by === "code" && <FArea label="Codes" hint="One or more, with spaces or commas between" rows={3} value={codes} error={missing.length ? `Not found: ${missing.slice(0, 5).join(", ")}` : undefined} onChange={(x) => (setCodes(x.toUpperCase()), setOff([]))} />}
             <FSelect label="Size" options={Object.entries(LABEL_SIZES).map(([value, s]) => ({ value, label: s.name }))} value={size} onChange={(x) => setSize(x as LabelSize)} />

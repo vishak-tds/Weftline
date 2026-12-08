@@ -12,6 +12,7 @@ import { approvalsFor, cashPosition, groupSummary, stockByStage } from "@/domain
 import { orderAlerts } from "@/domain/sales/alerts";
 import { supplyAlerts } from "@/domain/procurement/alerts";
 import type { User } from "@/domain/schema";
+import { FLOOR } from "./floor";
 import { TRADE } from "./trade";
 import type { Answer, Ask, Intent } from "./types";
 
@@ -33,6 +34,7 @@ function deptIn(text: string): Dept | undefined {
 
 export const INTENTS: Intent[] = [
   ...TRADE,
+  ...FLOOR,
   {
     id: "stock-item",
     example: "How much 40s combed yarn do we have?",
@@ -192,9 +194,9 @@ export const INTENTS: Intent[] = [
 
 export const STARTERS = ["How was production yesterday?", "How big is our order book?", "What needs attention today?", "What should we reorder?"];
 
-export function ask(r: R, user: User, today: Day, text: string): Answer {
+export function ask(r: R, user: User, today: Day, text: string, now = `${today}T12:00`): Answer {
   const dept = deptIn(text);
-  const a: Ask = { r, user, today, dept, text };
+  const a: Ask = { r, user, today, now, dept, text };
   const hit = INTENTS.find((i) => i.words.test(text)) ?? (dept ? INTENTS.find((i) => i.id === "production") : undefined);
   if (!hit) return { known: false, text: "I do not have an answer for that yet. I can answer questions like these.", follow: STARTERS };
   if (hit.allowed && !hit.allowed(a)) return { known: true, text: "Your role does not include that information.", follow: STARTERS.slice(0, 2) };

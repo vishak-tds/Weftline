@@ -82,16 +82,18 @@ interface Use {
   userId: string;
   purpose: "production" | "maintenance";
   items: [string, number][];
+  /** From this day the floor records its own use. */
+  until?: Day;
 }
 const DYEHOUSE: [string, number][] = [["D-RB222", 18], ["D-RR195", 20], ["D-RY145", 22], ["D-RBK5", 44], ["D-RB19", 9], ["D-VB1", 24], ["C-NAOH", 720], ["C-H2O2", 480], ["C-SODA", 880], ["C-GLAUB", 1400], ["C-SOFT", 250], ["C-WET", 180]];
 const TRIMS: [string, number][] = [["T-BTN18", 36_000], ["T-THR120", 150], ["T-LBLM", 7_200], ["T-LBLC", 7_600], ["T-ZIP7", 1_500], ["P-CTN5", 360], ["P-POLY", 8_200], ["T-TAG", 3_000], ["T-FUSE", 210], ["T-BTN16", 2_600]];
 const USES: Use[] = [
   { day: 1, locationId: "loc_prc_dye", userId: "user_process", purpose: "production", items: DYEHOUSE },
   { day: 4, locationId: "loc_prc_dye", userId: "user_process", purpose: "production", items: [...DYEHOUSE, ["C-SEQ", 160], ["C-RESIN", 190], ["C-FIX", 140], ["D-RO122", 8], ["D-VG1", 4], ["D-PB15", 6]] },
-  { day: 2, locationId: "loc_wvg_stores", userId: "user_weave", purpose: "production", items: [["S-STARCH", 620], ["S-PVA", 180]] },
+  { day: 2, locationId: "loc_wvg_stores", userId: "user_weave", purpose: "production", items: [["S-STARCH", 620], ["S-PVA", 180]], until: "2026-11-20" },
   { day: 2, locationId: "loc_gmt_trim", userId: "user_garment", purpose: "production", items: TRIMS },
   { day: 5, locationId: "loc_gmt_trim", userId: "user_garment", purpose: "production", items: TRIMS },
-  { day: 3, locationId: "loc_spn_stores", userId: "user_spin", purpose: "production", items: [["P-CONE", 9_400]] },
+  { day: 3, locationId: "loc_spn_stores", userId: "user_spin", purpose: "production", items: [["P-CONE", 9_400]], until: "2026-11-24" },
   { day: 6, locationId: "loc_spn_stores", userId: "user_spin", purpose: "maintenance", items: [["SP-TRV", 9_200], ["SP-TAPE", 52]] },
   { day: 6, locationId: "loc_wvg_stores", userId: "user_weave", purpose: "maintenance", items: [["SP-HEALD", 4_300], ["SP-REED", 2], ["SP-NOZ", 17]] },
   { day: 6, locationId: "loc_knt_stores", userId: "user_knit", purpose: "maintenance", items: [["SP-NDL", 620], ["SP-SNK", 440]] },
@@ -202,6 +204,7 @@ export function receive(db: AppDb, gateId: string, day: Day, opts: { clean?: boo
       const group = groupOf(item);
       const reason = rejected && group ? REASONS[group][Math.floor(r() * 3)]! : "";
       const cotton = item.kind === "cotton";
+      const test = cotton ? hvi(item, r) : undefined;
       const bales = cotton ? Math.round(qty / 170_000) : 0;
       return {
         poLineId: l.id,
@@ -209,9 +212,9 @@ export function receive(db: AppDb, gateId: string, day: Day, opts: { clean?: boo
         rejected,
         reason,
         lot: cotton ? `${item.code.slice(3)}-${day.slice(2, 4)}${day.slice(5, 7)}${day.slice(8, 10)}` : "",
-        attrs: (cotton ? hvi(item, r) : {}) as Record<string, string | number>,
+        attrs: { ...test } as Record<string, string | number>,
         pkgKind: "bale" as const,
-        parts: cotton && bales <= 120 && day >= LABELS_FROM ? baleWeights(qty, bales, r).map((w) => ({ qty: w, attrs: {} as Record<string, string | number> })) : [],
+        parts: cotton && bales <= 120 && day >= LABELS_FROM ? baleWeights(qty, bales, r).map((w) => ({ qty: w, attrs: baleTest(test!, r) })) : [],
       };
     });
   const item = db.get("items", p.lines[0]!.itemId)!;
@@ -226,6 +229,8 @@ const hvi = (i: Item, r: () => number) => ({
   trash: Math.round((Number(i.attrs.trash) + (r() - 0.5) * 1) * 10) / 10,
   moisture: Math.round((Number(i.attrs.moisture) + (r() - 0.5) * 1.2) * 10) / 10,
 });
+/** Each bale is a little different from its lot. */
+const baleTest = (lot: ReturnType<typeof hvi>, r: () => number): Record<string, string | number> => ({ mic: Math.round((lot.mic + (r() - 0.5) * 0.36) * 100) / 100, staple: Math.round((lot.staple + (r() - 0.5) * 1) * 10) / 10, strength: Math.round((lot.strength + (r() - 0.5) * 1.6) * 10) / 10 });
 function baleWeights(total: Milli, n: number, r: () => number): Milli[] {
   if (n < 1) return [];
   const raw = Array.from({ length: n }, () => Math.round(total / n / 1000 + (r() - 0.5) * 8) * 1000);
@@ -266,7 +271,7 @@ export function supplyDay(db: AppDb, day: Day, opts: SupplyOptions): void {
   }
 
   for (const u of USES) {
-    if (u.day !== wd) continue;
+    if (u.day !== wd || (u.until && day >= u.until)) continue;
     const r = rng(hash(`use|${day}|${u.locationId}|${u.purpose}`));
     const lines = u.items.flatMap(([code, q]) => {
       const item = itemBy(db, code);
@@ -297,7 +302,8 @@ function decide(db: AppDb, day: Day): void {
     execute(db, decideApproval, { id: a.id, approve: true, note: "" }, at(db, who[a.roleId]!, day, "17:20"));
   }
   for (const g of db.all("grns")) {
-    if (g.status !== "posted" || diffDays(day, g.date) !== 4) continue;
+    // Rejects go back to the supplier a week after they came in.
+    if (g.status !== "posted" || diffDays(day, g.date) !== 7) continue;
     const lines = g.lines.filter((l) => l.rejected > l.returned).map((l) => ({ grnLineId: l.id, rejected: true, qty: l.rejected - l.returned }));
     if (lines.length) execute(db, returnGoods, { grnId: g.id, date: day, reason: g.lines.find((l) => l.rejected > 0)!.reason, vehicle: "TN66 AB 2081", lines }, at(db, "user_stores", day, "14:30"));
   }

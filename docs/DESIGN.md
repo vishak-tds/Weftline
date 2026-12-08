@@ -24,6 +24,11 @@ Tick bar, tick histogram with goal marks, tick rows, line with crosshair, ranked
 ## Signature screens
 Order 360 (cover by material, samples, buying), weave and peg plan editor, offers side by side, bale to carton trace, labels with a true picture of the code. The trace fits the width and gives a list to read as well.
 
+Milestone 3: laydown planner (bales chosen and their spread against the mixing's limits), live loom shed (a wall of looms, each with its state in a letter and words as well as colour, and lists of the longest stops and beams running out), four-point roll strip (each fault where it lies on the roll, taller for more points, with the points listed), production overview. Each floor has its own header tint: raw cotton for spinning, indigo for weaving, peacock for knitting.
+
+## Floor app
+Phone first, one task per screen, tiles at least 60 px tall, few words. The unit, shift and time sit in the header. A wide window shows the same screens centred. Error messages say what to do ("Your place is not known. Say why.").
+
 ## Lists
 One line per row and one status per row: when something is wrong the wrong thing is the status ("Out, 7 days late"). Below 768 px a row becomes a card.
 

@@ -28,6 +28,12 @@ export function docRef(r: R, type: string, id: string): DocRef {
       return { label: r.get("transfers", id)?.number ?? "", href: `/stock/transfers?id=${id}` };
     case "count":
       return { label: r.get("stockCounts", id)?.number ?? "", href: `/stock/counts/${id}` };
+    case "production":
+      return { label: r.get("productions", id)?.number ?? "", href: `/make/register?id=${id}` };
+    case "inspection": {
+      const x = r.get("inspections", id);
+      return { label: x?.number ?? "", href: `/${x?.dept ?? "weaving"}/inspection?id=${id}` };
+    }
     case "opening":
       return { label: "Opening stock", href: "" };
     case "daily":

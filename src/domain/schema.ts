@@ -39,10 +39,16 @@ export interface Unit extends Master {
   stateCode: string;
   gstin: string;
   shifts: string[];
+  /** Where people may clock in. */
+  site?: { lat: number; lng: number; radiusM: number };
 }
+/** What a place is for, so production knows where to take from and put to. */
+export const LOCATION_USES = ["bale", "yarn", "beam", "grey", "finished", "stores", "floor", "qc", "waste", "goods"] as const;
+export type LocationUse = (typeof LOCATION_USES)[number];
 export interface Location extends Master {
   unitId: string;
   kind: "store" | "wip" | "qc" | "transit" | "party";
+  use: LocationUse | "";
 }
 
 /* ---------- people and access ---------- */
@@ -78,7 +84,7 @@ export interface Party extends Master {
   status: "pending" | "approved" | "blocked";
 }
 
-export const ITEM_KINDS = ["cotton", "yarn", "grey", "finished", "garment", "dye", "chemical", "trim", "packing", "spare", "fuel", "waste"] as const;
+export const ITEM_KINDS = ["cotton", "mixing", "yarn", "grey", "finished", "garment", "dye", "chemical", "trim", "packing", "spare", "fuel", "waste"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 export interface Item extends Master {
   kind: ItemKind;
@@ -223,7 +229,7 @@ export interface Lot extends Row {
   createdOn: Day;
 }
 export interface Pkg extends Row {
-  kind: "bale" | "bag" | "beam" | "roll" | "batch" | "bundle" | "carton" | "drum" | "box";
+  kind: "bale" | "mix" | "bag" | "pallet" | "set" | "beam" | "roll" | "batch" | "bundle" | "carton" | "drum" | "box";
   code: string;
   itemId: string;
   lotId: string;
@@ -233,6 +239,8 @@ export interface Pkg extends Row {
   qty: Milli;
   status: "open" | "used" | "shipped";
   attrs: Record<string, string | number>;
+  /** The production entry that made it. */
+  madeIn?: string;
 }
 export interface PkgLink extends Row {
   fromId: string;
@@ -738,6 +746,309 @@ export interface GatePass extends Row {
   by: string;
 }
 
+/* ---------- production ---------- */
+export const PROD_KINDS = ["laydown", "cone", "spinwaste", "warp", "size", "weave", "fell", "knit"] as const;
+export type ProdKind = (typeof PROD_KINDS)[number];
+export interface ProdIn {
+  itemId: string;
+  lotId: string;
+  locationId: string;
+  qty: Milli;
+  value: Paise;
+  /** Cones, size chemicals and the like: they add cost but not weight. */
+  extra: boolean;
+  draws: { pkgId: string; qty: Milli }[];
+}
+export interface ProdPiece {
+  pkgId: string;
+  qty: Milli;
+  machineId: string;
+  runId: string;
+}
+export interface ProdOut {
+  itemId: string;
+  lotId: string;
+  locationId: string;
+  qty: Milli;
+  /** Weight of material inside, in thousandths of a kg. The same as qty when the item is weighed. */
+  kg: Milli;
+  value: Paise;
+  pieces: ProdPiece[];
+}
+/** One step of making: what went in, what came out, what was lost. Weight in always equals weight out. */
+export interface Production extends Row {
+  number: string;
+  date: Day;
+  shift: string;
+  entityId: string;
+  unitId: string;
+  dept: Dept;
+  kind: ProdKind;
+  /** The laydown, yarn lot, warp set or programme it belongs to. */
+  refId: string;
+  orderId: string;
+  inputs: ProdIn[];
+  outputs: ProdOut[];
+  waste: { itemId: string; lotId: string; locationId: string; qty: Milli; value: Paise; processId: string }[];
+  lossQty: Milli;
+  lossValue: Paise;
+  /** Making cost added to the goods at the item's standard. */
+  making: Paise;
+  /** What each machine made, for goods that are not labelled one by one. */
+  split?: Record<string, Milli>;
+  voucherId: string;
+  status: "posted" | "reversed";
+  note: string;
+  by: string;
+}
+
+/* ---------- spinning ---------- */
+/** Fibre values: staple mm, micronaire, strength g/tex, trash %, each in hundredths. */
+export interface Fibre {
+  staple: number;
+  mic: number;
+  strength: number;
+  trash: number;
+}
+export interface Laydown extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  mixItemId: string;
+  lotId: string;
+  productionId: string;
+  bales: number;
+  qty: Milli;
+  lines: { itemId: string; lotId: string; bales: number; qty: Milli; fibre: Fibre }[];
+  fibre: Fibre;
+  /** Spread of micronaire between bales, in basis points. */
+  micCvBp: BasisPoints;
+  note: string;
+  by: string;
+}
+/** A yarn lot being spun: one count from one mixing until it is closed. */
+export interface SpinLot extends Row {
+  code: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  itemId: string;
+  mixItemId: string;
+  lotId: string;
+  orderId: string;
+  /** Yarn expected from the mixing, in basis points. */
+  realisationBp: BasisPoints;
+  status: "running" | "closed";
+  closedOn: Day;
+  note: string;
+  by: string;
+}
+export interface SpinShiftLine {
+  machineId: string;
+  spinLotId: string;
+  kg: Milli;
+  effBp: BasisPoints;
+  doffs: number;
+  breaks: number;
+}
+/** What one process made in one shift, machine by machine. */
+export interface SpinShift extends Row {
+  date: Day;
+  shift: string;
+  unitId: string;
+  processId: string;
+  lines: SpinShiftLine[];
+  by: string;
+}
+export interface LabTest extends Row {
+  number: string;
+  date: Day;
+  unitId: string;
+  stage: "sliver" | "roving" | "yarn";
+  spinLotId: string;
+  machineId: string;
+  /** Readings by name, in hundredths. */
+  values: Record<string, number>;
+  result: "ok" | "watch" | "out";
+  note: string;
+  by: string;
+}
+
+/* ---------- weaving ---------- */
+export interface WarpSet extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  /** The grey cloth it is for. */
+  itemId: string;
+  yarnId: string;
+  lotId: string;
+  pkgId: string;
+  orderId: string;
+  machineId: string;
+  ends: number;
+  metres: Milli;
+  kg: Milli;
+  status: "warped" | "ready" | "cancelled";
+  beams: string[];
+  sizedOn: Day;
+  sizeMachineId: string;
+  pickupBp: BasisPoints;
+  by: string;
+}
+/** One beam on one loom. */
+export interface LoomRun extends Row {
+  unitId: string;
+  loomId: string;
+  setId: string;
+  beamId: string;
+  itemId: string;
+  weftId: string;
+  orderId: string;
+  status: "planned" | "running" | "done" | "dropped";
+  plannedOn: Day;
+  startedAt: Moment;
+  endedAt: Moment;
+  /** Cloth the beam can give. */
+  metres: Milli;
+  woven: Milli;
+  doffed: Milli;
+  by: string;
+}
+export interface LoomShiftLine {
+  loomId: string;
+  runId: string;
+  picks: number;
+  metres: Milli;
+  effBp: BasisPoints;
+  warp: number;
+  weft: number;
+  lost: number;
+}
+export interface LoomShift extends Row {
+  date: Day;
+  shift: string;
+  unitId: string;
+  lines: LoomShiftLine[];
+  by: string;
+}
+/** One fault: what it is, metres from the start in thousandths, and its length in millimetres. */
+export type Fault = [defectId: string, at: Milli, size: number];
+export interface Inspection extends Row {
+  number: string;
+  date: Day;
+  shift: string;
+  entityId: string;
+  unitId: string;
+  dept: Dept;
+  pkgId: string;
+  itemId: string;
+  lotId: string;
+  machineId: string;
+  runId: string;
+  /** Length or weight on the doff, and as checked. */
+  made: Milli;
+  qty: Milli;
+  metres: Milli;
+  widthIn: number;
+  faults: Fault[];
+  points: number;
+  /** Points per 100 square yards, in hundredths. */
+  score: number;
+  grade: "A" | "B" | "C" | "hold";
+  note: string;
+  by: string;
+}
+
+/* ---------- knitting ---------- */
+export interface KnitRun extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  itemId: string;
+  orderId: string;
+  lotId: string;
+  qty: Milli;
+  rollKg: Milli;
+  loopMm: number;
+  gsm: number;
+  yarns: { itemId: string; shareBp: BasisPoints }[];
+  machineIds: string[];
+  dueOn: Day;
+  status: "planned" | "running" | "done" | "cancelled";
+  note: string;
+  by: string;
+}
+
+/* ---------- floor ---------- */
+export interface Stop extends Row {
+  date: Day;
+  shift: string;
+  unitId: string;
+  dept: Dept;
+  machineId: string;
+  reasonId: string;
+  from: Moment;
+  /** Empty while the machine is still stopped. */
+  to: Moment | "";
+  minutes: number;
+  breakdownId: string;
+  note: string;
+  by: string;
+}
+export interface Breakdown extends Row {
+  number: string;
+  date: Day;
+  unitId: string;
+  dept: Dept;
+  machineId: string;
+  what: string;
+  urgent: boolean;
+  photo: string;
+  status: "open" | "working" | "closed";
+  openedAt: Moment;
+  takenAt: Moment | "";
+  takenBy: string;
+  closedAt: Moment | "";
+  closedBy: string;
+  action: string;
+  by: string;
+}
+export interface FloorCheck extends Row {
+  number: string;
+  date: Day;
+  shift: string;
+  unitId: string;
+  dept: Dept;
+  machineId: string;
+  pkgId: string;
+  defectId: string;
+  what: string;
+  photo: string;
+  status: "open" | "closed";
+  action: string;
+  closedBy: string;
+  closedOn: Day;
+  at: Moment;
+  by: string;
+}
+export interface Punch extends Row {
+  userId: string;
+  unitId: string;
+  date: Day;
+  shift: string;
+  kind: "in" | "out";
+  at: Moment;
+  /** Metres from the gate; -1 when the place was not shared. */
+  distance: number;
+  inside: boolean;
+  how: "location" | "demo" | "none";
+  note: string;
+}
+
 /** A type (not an interface) so it satisfies the engine's string-keyed constraint. */
 export type Schema = {
   tenants: Tenant;
@@ -797,6 +1108,20 @@ export type Schema = {
   reservations: Reservation;
   stockCounts: StockCount;
   gatePasses: GatePass;
+  productions: Production;
+  laydowns: Laydown;
+  spinLots: SpinLot;
+  spinShifts: SpinShift;
+  labTests: LabTest;
+  warpSets: WarpSet;
+  loomRuns: LoomRun;
+  loomShifts: LoomShift;
+  inspections: Inspection;
+  knitRuns: KnitRun;
+  stops: Stop;
+  breakdowns: Breakdown;
+  floorChecks: FloorCheck;
+  punches: Punch;
 };
 export type TableName = keyof Schema & string;
 
@@ -829,7 +1154,7 @@ export const TABLES: TableDefs<Schema> = {
   settings: {},
   counters: {},
   lots: { indexes: { item: (r) => r.itemId } },
-  pkgs: { indexes: { code: (r) => r.code, lot: (r) => r.lotId, item: (r) => r.itemId } },
+  pkgs: { indexes: { code: (r) => r.code, lot: (r) => r.lotId, item: (r) => r.itemId, open: (r) => (r.status === "open" ? r.locationId : undefined) } },
   pkgLinks: { indexes: { from: (r) => r.fromId, to: (r) => r.toId } },
   stockMoves: { indexes: { item: (r) => r.itemId, doc: (r) => `${r.docType}|${r.docId}` } },
   stockBals: { indexes: { item: (r) => r.itemId, location: (r) => r.locationId } },
@@ -858,4 +1183,18 @@ export const TABLES: TableDefs<Schema> = {
   reservations: { indexes: { item: (r) => r.itemId, order: (r) => r.orderId } },
   stockCounts: { indexes: { status: (r) => r.status } },
   gatePasses: { indexes: { status: (r) => r.status } },
+  productions: { indexes: { ref: (r) => r.refId || undefined, kind: (r) => r.kind, date: (r) => `${r.dept}|${r.date}`, order: (r) => r.orderId || undefined } },
+  laydowns: { indexes: { mix: (r) => r.mixItemId, lot: (r) => r.lotId } },
+  spinLots: { indexes: { status: (r) => r.status, lot: (r) => r.lotId } },
+  spinShifts: { indexes: { date: (r) => r.date, key: (r) => `${r.date}|${r.shift}|${r.processId}` } },
+  labTests: { indexes: { lot: (r) => r.spinLotId || undefined } },
+  warpSets: { indexes: { status: (r) => r.status, lot: (r) => r.lotId, order: (r) => r.orderId || undefined } },
+  loomRuns: { indexes: { loom: (r) => r.loomId, status: (r) => r.status, beam: (r) => r.beamId, order: (r) => r.orderId || undefined, set: (r) => r.setId } },
+  loomShifts: { indexes: { date: (r) => r.date, key: (r) => `${r.date}|${r.shift}` } },
+  inspections: { indexes: { pkg: (r) => r.pkgId, date: (r) => `${r.dept}|${r.date}`, run: (r) => r.runId || undefined } },
+  knitRuns: { indexes: { status: (r) => r.status, order: (r) => r.orderId || undefined, lot: (r) => r.lotId } },
+  stops: { indexes: { machine: (r) => r.machineId, date: (r) => `${r.dept}|${r.date}`, open: (r) => (r.to ? undefined : r.dept) } },
+  breakdowns: { indexes: { status: (r) => r.status, machine: (r) => r.machineId } },
+  floorChecks: { indexes: { status: (r) => r.status, dept: (r) => r.dept } },
+  punches: { indexes: { date: (r) => r.date, user: (r) => r.userId } },
 };

@@ -218,9 +218,29 @@ export function useRun(): <I, O>(c: Command<I, O>, input: NoInfer<I>, done?: str
 
 function makeCtx(db: AppDb, userId: string): Ctx {
   const today = db.get("settings", "demo.today")!.value;
+  return { tenantId: db.get("users", userId)?.tenantId ?? "", userId, today, now: nowIn(db) };
+}
+/** The demo day with this computer's clock, but never earlier than the moment the demo data stops. */
+function nowIn(r: R): string {
   const t = new Date();
-  const clock = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
-  return { tenantId: db.get("users", userId)?.tenantId ?? "", userId, today, now: `${today}T${clock}` };
+  const at = `${r.get("settings", "demo.today")!.value}T${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+  const least = r.get("settings", "demo.now")?.value ?? "";
+  return at < least ? least : at;
+}
+/** The demo moment, kept up to date while the screen is open. */
+export function useNow(): string {
+  const db = useDb();
+  const [now, setNow] = useState(() => nowIn(db));
+  useEffect(() => {
+    const tick = () => setNow(nowIn(db));
+    const t = setInterval(tick, 20_000);
+    const off = db.subscribe(tick);
+    return () => {
+      clearInterval(t);
+      off();
+    };
+  }, [db]);
+  return now;
 }
 
 /* ---------- toasts ---------- */

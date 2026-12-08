@@ -15,6 +15,7 @@ export interface PostLine {
 /** Which inventory account each kind of item sits in. */
 export const INVENTORY_KEY: Record<ItemKind, string> = {
   cotton: "inv.cotton",
+  mixing: "inv.wip",
   yarn: "inv.yarn",
   grey: "inv.grey",
   finished: "inv.finished",

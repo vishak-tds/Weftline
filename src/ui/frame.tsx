@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Command } from "cmdk";
 import { Dialog as RDialog } from "radix-ui";
 import { CalendarPlus, Search, UserRound } from "lucide-react";
-import { AREAS, SCREENS, type AreaId, type Screen } from "@/config/screens";
+import { AREAS, SCREENS, parentArea, type AreaId, type Screen } from "@/config/screens";
 import { BUILT_MILESTONE, MODULES } from "@/config/modules";
 import { advanceDay } from "@/seed/generate";
 import { fmtDay } from "@/engine/dates";
@@ -42,13 +42,25 @@ export function useScreens(): Screen[] {
 }
 export function useAreas(): { id: AreaId; name: string; icon: string; href: string }[] {
   const screens = useScreens();
-  const { role } = useMe();
-  return AREAS.flatMap((a) => {
-    const first = screens.find((s) => s.area === a.id);
-    if (!first) return [];
+  const { role, user } = useMe();
+  const depts = useQuery((r) => user.unitIds.map((id) => r.get("units", id)?.dept as string), [user]);
+  const all = AREAS.flatMap((a) => {
+    const first = screens.find((s) => s.area === a.id && !s.quiet);
+    // A department stands on its own only for those who work in it; others reach it through Production.
+    if (!first || ("under" in a && !depts.includes(a.id))) return [];
     const href = a.id === "overview" && role.home.startsWith("/hub/") ? role.home : first.path;
-    return [{ ...a, href }];
+    return [{ id: a.id as AreaId, name: a.name as string, icon: a.icon as string, href }];
   });
+  // Their own department comes straight after the overview.
+  const own = all.filter((a) => parentArea(a.id));
+  const rest = all.filter((a) => !parentArea(a.id));
+  const lead = rest[0]?.id === "overview" ? 1 : 0;
+  return [...rest.slice(0, lead), ...own, ...rest.slice(lead)];
+}
+/** The area to mark in the navigation for a path. */
+export function useHere(areas: { id: AreaId }[]): AreaId | undefined {
+  const here = areaOf(usePathname());
+  return here && !areas.some((a) => a.id === here) ? parentArea(here) : here;
 }
 /** Tabs of one area: its screens this person may open. */
 export function useAreaTabs(area: AreaId): Tab[] {
@@ -60,7 +72,8 @@ export function areaOf(path: string): AreaId | undefined {
   return hit?.area;
 }
 
-export function Frame({ children }: { children: ReactNode }) {
+/** The shell for every signed-in screen. The floor app keeps its own phone bar, so it leaves out the area bar. */
+export function Frame({ children, floor }: { children: ReactNode; floor?: boolean }) {
   const me = useMaybeUser();
   const router = useRouter();
   const path = usePathname();
@@ -70,12 +83,12 @@ export function Frame({ children }: { children: ReactNode }) {
   if (!me) return <div className="sky min-h-dvh" />;
   return (
     <ChatProvider>
-      <Inner>{children}</Inner>
+      <Inner floor={floor}>{children}</Inner>
     </ChatProvider>
   );
 }
 
-function Inner({ children }: { children: ReactNode }) {
+function Inner({ children, floor }: { children: ReactNode; floor?: boolean }) {
   const db = useDb();
   const toast = useToast();
   const path = usePathname();
@@ -113,8 +126,8 @@ function Inner({ children }: { children: ReactNode }) {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2">
         Skip to content
       </a>
-      <div className="pb-24 xl:pb-0">{children}</div>
-      <PhoneNav />
+      {floor ? children : <div className="pb-24 xl:pb-0">{children}</div>}
+      {!floor && <PhoneNav />}
       <Palette open={palette} onClose={() => setPalette(false)} />
       <Drawer open={assistantAt === path} onClose={() => setAssistantAt(null)} title="Assistant" width={440}>
         <AssistantPanel bare className="h-full" />
@@ -162,9 +175,9 @@ export function MoreAreas({ areas, here, children, align = "end" }: { areas: Are
 }
 
 function PhoneNav() {
-  const { shown, more } = splitAreas(useAreas(), 5);
-  const path = usePathname();
-  const here = areaOf(path);
+  const areas = useAreas();
+  const { shown, more } = splitAreas(areas, 5);
+  const here = useHere(areas);
   const cell = "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[20px] px-1 py-2 text-[12px] text-muted aria-[current=page]:bg-deep aria-[current=page]:text-white";
   return (
     <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-[720px] justify-around rounded-[26px] border border-line bg-white/95 p-1.5 shadow-pop backdrop-blur xl:hidden">

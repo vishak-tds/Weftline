@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-export const USERS = ["user_md", "user_admin", "user_cfo", "user_merch", "user_purchase", "user_stores", "user_spin", "user_weave", "user_knit", "user_process", "user_garment", "user_quality", "user_hr", "user_maint"];
+export const USERS = ["user_md", "user_admin", "user_cfo", "user_merch", "user_purchase", "user_stores", "user_spin", "user_weave", "user_knit", "user_process", "user_garment", "user_quality", "user_hr", "user_maint", "user_floor_wvg"];
 
 /** Signs in without the sign-in screen, the way a returning visitor would be. */
 export async function as(page: Page, userId: string): Promise<void> {
@@ -10,6 +10,11 @@ export async function as(page: Page, userId: string): Promise<void> {
       sessionStorage.setItem("e2e", "1");
     }
   }, userId);
+}
+
+/** Waits until every change is written to the browser's storage, so a reload keeps it. */
+export async function saved(page: Page): Promise<void> {
+  await page.waitForFunction(() => !document.documentElement.hasAttribute("data-saving"));
 }
 
 /** Collects anything that should never appear in the console. */
@@ -29,7 +34,7 @@ export async function ready(page: Page): Promise<void> {
 
 /** Changes who is signed in; the next page opens as that person. Their data stays. */
 export async function become(page: Page, userId: string): Promise<void> {
-  await page.waitForTimeout(400); // let the last change reach the browser's store
+  await saved(page);
   await page.evaluate((id) => localStorage.setItem("weftline.session", JSON.stringify({ userId: id, density: "comfortable" })), userId);
 }
 

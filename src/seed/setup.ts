@@ -1,7 +1,7 @@
 import { BRAND } from "@/config/brand";
 import { ACTIONS, MODULES, type Action, type ModuleId, type Perms } from "@/config/modules";
 import type { AppDb } from "@/domain/core";
-import type { Account, AccountType, ApprovalRule, NumberSeries, Role, Unit, User } from "@/domain/schema";
+import type { Account, AccountType, ApprovalRule, Location, NumberSeries, Role, Unit, User } from "@/domain/schema";
 
 export const TENANT = "t_nilvaya";
 export const GO_LIVE = "2026-08-01";
@@ -24,6 +24,8 @@ const perms = (base: Action[], over: Partial<Record<ModuleId, Action[]>>): Perms
   ...over,
 });
 
+const floor = (dept: "spinning" | "weaving" | "knitting"): Perms => ({ overview: ["view"], daily: ["view", "create"], floor: work, [dept]: ["view", "create"], inventory: ["view", "create"], quality: ["view"] });
+
 const ROLES: [string, string, string, string, Perms][] = [
   ["role_md", "Managing director", "Sees everything, approves, does not post entries.", "/hub/group", everything(boss)],
   ["role_admin", "System administrator", "Runs settings, users and masters.", "/settings/company", { ...everything(see), masters: all, settings: all, console: all }],
@@ -31,14 +33,17 @@ const ROLES: [string, string, string, string, Perms][] = [
   ["role_merch", "Merchandising head", "Buyers, orders, samples and dates.", "/hub/group", perms(see, { masters: work, sales: lead, pd: lead, planning: work, dispatch: see, export: work, costing: see, quality: see, inventory: see })],
   ["role_purchase", "Purchase manager", "Indents, quotes, orders and suppliers.", "/hub/group", perms(see, { overview: boss, masters: work, procurement: lead, inventory: see, jobwork: work, quality: see, sales: ["view"] })],
   ["role_stores", "Stores manager", "Receipts, issues, transfers and stock takes.", "/hub/group", perms(see, { inventory: run, procurement: ["view", "create", "export"], dispatch: work })],
-  ["role_spinning", "Spinning manager", "Mixing to cone packing.", "/hub/spinning", perms(see, { overview: boss, daily: run, spinning: lead, inventory: work, quality: work, maintenance: work, procurement: ["view", "create"] })],
-  ["role_weaving", "Weaving manager", "Warping to grey inspection.", "/hub/weaving", perms(see, { overview: boss, daily: run, weaving: lead, inventory: work, quality: work, maintenance: work, procurement: ["view", "create"] })],
-  ["role_knitting", "Knitting manager", "Circular knitting.", "/hub/knitting", perms(see, { overview: boss, daily: run, knitting: lead, inventory: work, quality: work, maintenance: work, procurement: ["view", "create"] })],
-  ["role_processing", "Processing manager", "Dyeing, printing and finishing.", "/hub/processing", perms(see, { overview: boss, daily: run, processing: lead, inventory: work, quality: work, utilities: work, maintenance: work, procurement: ["view", "create"] })],
-  ["role_garments", "Garment manager", "Cutting to packing.", "/hub/garments", perms(see, { overview: boss, daily: run, garments: lead, inventory: work, quality: work, planning: work, procurement: ["view", "create"] })],
-  ["role_quality", "Quality head", "Inspection, laboratory, holds and complaints.", "/hub/group", perms(see, { quality: lead, masters: work, spinning: see, weaving: see, knitting: see, processing: see, garments: see, inventory: see })],
-  ["role_hr", "HR manager", "People, attendance, leave and payroll.", "/hub/group", perms(see, { hr: lead, payroll: run })],
-  ["role_maint", "Maintenance head", "Machines, breakdowns, spares and utilities.", "/hub/group", perms(see, { masters: work, maintenance: lead, utilities: lead, inventory: work, procurement: ["view", "create"] })],
+  ["role_spinning", "Spinning manager", "Mixing to cone packing.", "/hub/spinning", perms(see, { overview: boss, daily: run, spinning: lead, floor: lead, inventory: work, quality: work, maintenance: work, procurement: ["view", "create"] })],
+  ["role_weaving", "Weaving manager", "Warping to grey inspection.", "/hub/weaving", perms(see, { overview: boss, daily: run, weaving: lead, floor: lead, inventory: work, quality: work, maintenance: work, procurement: ["view", "create"] })],
+  ["role_knitting", "Knitting manager", "Circular knitting.", "/hub/knitting", perms(see, { overview: boss, daily: run, knitting: lead, floor: lead, inventory: work, quality: work, maintenance: work, procurement: ["view", "create"] })],
+  ["role_processing", "Processing manager", "Dyeing, printing and finishing.", "/hub/processing", perms(see, { overview: boss, daily: run, processing: lead, floor: lead, inventory: work, quality: work, utilities: work, maintenance: work, procurement: ["view", "create"] })],
+  ["role_garments", "Garment manager", "Cutting to packing.", "/hub/garments", perms(see, { overview: boss, daily: run, garments: lead, floor: lead, inventory: work, quality: work, planning: work, procurement: ["view", "create"] })],
+  ["role_quality", "Quality head", "Inspection, laboratory, holds and complaints.", "/hub/group", perms(see, { quality: lead, floor: work, masters: work, spinning: see, weaving: see, knitting: see, processing: see, garments: see, inventory: see })],
+  ["role_hr", "HR manager", "People, attendance, leave and payroll.", "/hub/group", perms(see, { hr: lead, payroll: run, floor: see })],
+  ["role_maint", "Maintenance head", "Machines, breakdowns, spares and utilities.", "/hub/group", perms(see, { masters: work, floor: work, spinning: ["view"], weaving: ["view"], knitting: ["view"], maintenance: lead, utilities: lead, inventory: work, procurement: ["view", "create"] })],
+  ["role_floor_spn", "Spinning supervisor", "Runs a spinning shift from a phone.", "/floor", floor("spinning")],
+  ["role_floor_wvg", "Weaving supervisor", "Runs a loom shed shift from a phone.", "/floor", floor("weaving")],
+  ["role_floor_knt", "Knitting supervisor", "Runs a knitting shift from a phone.", "/floor", floor("knitting")],
 ];
 
 const USERS: [string, string, string, string, string, string[]][] = [
@@ -56,6 +61,10 @@ const USERS: [string, string, string, string, string, string[]][] = [
   ["user_quality", "Imran Sheikh", "Head of Quality", "role_quality", "imran", []],
   ["user_hr", "Priya Menon", "HR Manager", "role_hr", "priya", []],
   ["user_maint", "Gurpreet Gill", "Head of Maintenance", "role_maint", "gurpreet", []],
+  ["user_floor_spn", "Selvi Murugan", "Shift Supervisor, Spinning", "role_floor_spn", "selvi", ["unit_spn"]],
+  ["user_floor_wvg", "Arjun Das", "Shift Supervisor, Weaving", "role_floor_wvg", "arjun", ["unit_wvg"]],
+  ["user_floor_wvg2", "Kavitha Raj", "Grey Inspector, Weaving", "role_floor_wvg", "kavitha", ["unit_wvg"]],
+  ["user_floor_knt", "Bala Subramani", "Shift Supervisor, Knitting", "role_floor_knt", "bala", ["unit_knt"]],
 ];
 
 /** Identity numbers are placeholders that cannot belong to a real taxpayer. */
@@ -68,33 +77,48 @@ const UNITS: [string, string, string, string, Unit["dept"], string, string, stri
   ["unit_gmt", "GMT", "Garment factory", ENT_APP, "garments", "Tiruppur", "Tamil Nadu", "33", "33ZZZCN0002Z1ZW", ["G"]],
 ];
 
-/** id, code, name, unit, kind */
-const LOCATIONS: [string, string, string, string, "store" | "wip" | "qc" | "transit" | "party"][] = [
-  ["loc_spn_bale", "SPN-BALE", "Bale godown", "unit_spn", "store"],
-  ["loc_spn_yarn", "SPN-YARN", "Yarn godown", "unit_spn", "store"],
-  ["loc_spn_wip", "SPN-WIP", "Spinning floor", "unit_spn", "wip"],
-  ["loc_spn_stores", "SPN-STR", "Spinning stores", "unit_spn", "store"],
-  ["loc_wvg_yarn", "WVG-YARN", "Weaving yarn store", "unit_wvg", "store"],
-  ["loc_wvg_wip", "WVG-WIP", "Loom shed", "unit_wvg", "wip"],
-  ["loc_wvg_grey", "WVG-GREY", "Grey godown", "unit_wvg", "store"],
-  ["loc_wvg_qc", "WVG-QC", "Grey inspection", "unit_wvg", "qc"],
-  ["loc_wvg_stores", "WVG-STR", "Weaving stores", "unit_wvg", "store"],
-  ["loc_knt_yarn", "KNT-YARN", "Knitting yarn store", "unit_knt", "store"],
-  ["loc_knt_wip", "KNT-WIP", "Knitting floor", "unit_knt", "wip"],
-  ["loc_knt_grey", "KNT-GREY", "Knit grey godown", "unit_knt", "store"],
-  ["loc_knt_stores", "KNT-STR", "Knitting stores", "unit_knt", "store"],
-  ["loc_prc_grey", "PRC-GREY", "Grey receipt", "unit_prc", "store"],
-  ["loc_prc_dye", "PRC-DYE", "Dye and chemical store", "unit_prc", "store"],
-  ["loc_prc_stores", "PRC-STR", "Process house stores", "unit_prc", "store"],
-  ["loc_prc_wip", "PRC-WIP", "Process floor", "unit_prc", "wip"],
-  ["loc_prc_fin", "PRC-FIN", "Finished godown", "unit_prc", "store"],
-  ["loc_prc_qc", "PRC-QC", "Finished inspection", "unit_prc", "qc"],
-  ["loc_gmt_fab", "GMT-FAB", "Fabric store", "unit_gmt", "store"],
-  ["loc_gmt_trim", "GMT-TRIM", "Trim store", "unit_gmt", "store"],
-  ["loc_gmt_stores", "GMT-STR", "Garment stores", "unit_gmt", "store"],
-  ["loc_gmt_wip", "GMT-WIP", "Sewing floor", "unit_gmt", "wip"],
-  ["loc_gmt_pack", "GMT-PACK", "Packed goods", "unit_gmt", "store"],
-  ["loc_transit", "TRANSIT", "Goods in transit", "unit_ho", "transit"],
+/** Made-up gates near each town, for clocking in. */
+const SITES: Record<string, { lat: number; lng: number; radiusM: number }> = {
+  unit_ho: { lat: 11.0168, lng: 76.9558, radiusM: 150 },
+  unit_spn: { lat: 10.5856, lng: 77.2476, radiusM: 250 },
+  unit_wvg: { lat: 10.9901, lng: 77.2863, radiusM: 250 },
+  unit_knt: { lat: 11.1085, lng: 77.3411, radiusM: 200 },
+  unit_prc: { lat: 23.0225, lng: 72.5714, radiusM: 250 },
+  unit_gmt: { lat: 11.1271, lng: 77.3567, radiusM: 200 },
+};
+
+/** id, code, name, unit, kind, what it is used for */
+const LOCATIONS: [string, string, string, string, Location["kind"], Location["use"]][] = [
+  ["loc_spn_bale", "SPN-BALE", "Bale godown", "unit_spn", "store", "bale"],
+  ["loc_spn_yarn", "SPN-YARN", "Yarn godown", "unit_spn", "store", "yarn"],
+  ["loc_spn_wip", "SPN-WIP", "Spinning floor", "unit_spn", "wip", "floor"],
+  ["loc_spn_stores", "SPN-STR", "Spinning stores", "unit_spn", "store", "stores"],
+  ["loc_spn_waste", "SPN-WST", "Spinning waste yard", "unit_spn", "store", "waste"],
+  ["loc_wvg_yarn", "WVG-YARN", "Weaving yarn store", "unit_wvg", "store", "yarn"],
+  ["loc_wvg_wip", "WVG-WIP", "Loom shed", "unit_wvg", "wip", "floor"],
+  ["loc_wvg_beam", "WVG-BEAM", "Beam store", "unit_wvg", "wip", "beam"],
+  ["loc_wvg_grey", "WVG-GREY", "Grey godown", "unit_wvg", "store", "grey"],
+  ["loc_wvg_qc", "WVG-QC", "Grey inspection", "unit_wvg", "qc", "qc"],
+  ["loc_wvg_stores", "WVG-STR", "Weaving stores", "unit_wvg", "store", "stores"],
+  ["loc_wvg_waste", "WVG-WST", "Weaving waste yard", "unit_wvg", "store", "waste"],
+  ["loc_knt_yarn", "KNT-YARN", "Knitting yarn store", "unit_knt", "store", "yarn"],
+  ["loc_knt_wip", "KNT-WIP", "Knitting floor", "unit_knt", "wip", "floor"],
+  ["loc_knt_grey", "KNT-GREY", "Knit grey godown", "unit_knt", "store", "grey"],
+  ["loc_knt_qc", "KNT-QC", "Knit inspection", "unit_knt", "qc", "qc"],
+  ["loc_knt_stores", "KNT-STR", "Knitting stores", "unit_knt", "store", "stores"],
+  ["loc_knt_waste", "KNT-WST", "Knitting waste yard", "unit_knt", "store", "waste"],
+  ["loc_prc_grey", "PRC-GREY", "Grey receipt", "unit_prc", "store", "grey"],
+  ["loc_prc_dye", "PRC-DYE", "Dye and chemical store", "unit_prc", "store", ""],
+  ["loc_prc_stores", "PRC-STR", "Process house stores", "unit_prc", "store", "stores"],
+  ["loc_prc_wip", "PRC-WIP", "Process floor", "unit_prc", "wip", "floor"],
+  ["loc_prc_fin", "PRC-FIN", "Finished godown", "unit_prc", "store", "finished"],
+  ["loc_prc_qc", "PRC-QC", "Finished inspection", "unit_prc", "qc", "qc"],
+  ["loc_gmt_fab", "GMT-FAB", "Fabric store", "unit_gmt", "store", "finished"],
+  ["loc_gmt_trim", "GMT-TRIM", "Trim store", "unit_gmt", "store", ""],
+  ["loc_gmt_stores", "GMT-STR", "Garment stores", "unit_gmt", "store", "stores"],
+  ["loc_gmt_wip", "GMT-WIP", "Sewing floor", "unit_gmt", "wip", "floor"],
+  ["loc_gmt_pack", "GMT-PACK", "Packed goods", "unit_gmt", "store", "goods"],
+  ["loc_transit", "TRANSIT", "Goods in transit", "unit_ho", "transit", ""],
 ];
 
 /** code, name, type, group, posting key */
@@ -146,6 +170,8 @@ const ACCOUNTS: [string, string, AccountType, string, string][] = [
   ["5030", "Wages", "expense", "Direct cost", "exp.wages"],
   ["5040", "Power and fuel", "expense", "Direct cost", "exp.power"],
   ["5050", "Stores and spares", "expense", "Direct cost", "exp.stores"],
+  ["5060", "Process waste and loss", "expense", "Direct cost", "exp.loss"],
+  ["5090", "Making cost absorbed into stock", "expense", "Direct cost", "exp.absorbed"],
   ["5110", "Salaries", "expense", "Overheads", "exp.salaries"],
   ["5120", "Freight and forwarding", "expense", "Overheads", "exp.freight"],
   ["5130", "Commission", "expense", "Overheads", "exp.commission"],
@@ -173,6 +199,19 @@ const SERIES: [string, string, string, number][] = [
   ["issue", "Stock issues", "ISS", 5],
   ["count", "Stock counts", "CNT", 4],
   ["gatepass", "Gate passes", "GP", 5],
+  ["prod.laydown", "Laydowns", "LD", 4],
+  ["prod.cone", "Cone packing", "CP", 5],
+  ["prod.spinwaste", "Spinning waste", "SW", 5],
+  ["prod.warp", "Warp sets", "WP", 4],
+  ["prod.size", "Sizing", "SZ", 4],
+  ["prod.weave", "Cloth doffs", "DF", 5],
+  ["prod.fell", "Finished beams", "FB", 5],
+  ["prod.knit", "Knit doffs", "KD", 5],
+  ["programme", "Knitting programmes", "KP", 4],
+  ["lab", "Laboratory tests", "LT", 5],
+  ["inspection", "Roll inspections", "INSP", 5],
+  ["breakdown", "Breakdowns", "BD", 4],
+  ["check", "Floor quality notes", "QN", 4],
 ];
 
 const RULES: [string, string, boolean, number, string][] = [
@@ -217,9 +256,9 @@ export function bootstrap(db: AppDb): void {
     entity(ENT_FAB, "NTL", BRAND.entityFabrics, "ZZZCN0001Z");
     entity(ENT_APP, "NAE", BRAND.entityApparel, "ZZZCN0002Z");
     for (const [id, code, name, entityId, dept, city, state, stateCode, gstin, shifts] of UNITS) {
-      tx.insert("units", { id, tenantId: TENANT, code, name, active: true, entityId, dept, city, state, stateCode, gstin, shifts });
+      tx.insert("units", { id, tenantId: TENANT, code, name, active: true, entityId, dept, city, state, stateCode, gstin, shifts, site: SITES[id] });
     }
-    for (const [id, code, name, unitId, kind] of LOCATIONS) tx.insert("locations", { id, tenantId: TENANT, code, name, active: true, unitId, kind });
+    for (const [id, code, name, unitId, kind, use] of LOCATIONS) tx.insert("locations", { id, tenantId: TENANT, code, name, active: true, unitId, kind, use });
     for (const [id, name, about, home, p] of ROLES) {
       tx.insert("roles", { id, tenantId: TENANT, code: id.toUpperCase(), name, active: true, about, home, perms: p } satisfies Role);
     }

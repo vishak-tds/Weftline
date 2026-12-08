@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import type { AppDb } from "@/domain/core";
 import { INVENTORY_KEY, accountByKey, balance, recomputeGl, trialBalance } from "@/domain/ledgers/gl";
 import { OWN, balId, recomputeStock } from "@/domain/ledgers/stock";
+import { kgIn, kgOut, kgWaste } from "@/domain/production/post";
 import { ITEM_KINDS } from "@/domain/schema";
 import { TENANT } from "./setup";
 
@@ -42,6 +43,18 @@ export function checkBooks(d: AppDb): void {
       const on = d.all("purchaseOrders").filter((p) => !["rejected", "cancelled"].includes(p.status)).flatMap((p) => p.lines).filter((x) => x.indentId === i.id && x.indentLineId === l.id);
       expect(l.ordered, i.number).toBe(on.reduce((a, x) => a + x.qty, 0));
     }
+  }
+  // Every kilogram that went into making came out as goods, waste or a stated loss, and its value went somewhere.
+  for (const p of d.all("productions")) {
+    expect(kgIn(p), p.number).toBe(kgOut(p) + kgWaste(p) + p.lossQty);
+    const spent = p.inputs.reduce((a, x) => a + x.value, 0) + p.making;
+    expect(spent, p.number).toBe(p.outputs.reduce((a, x) => a + x.value, 0) + p.waste.reduce((a, x) => a + x.value, 0) + p.lossValue);
+    if (p.status === "posted") for (const o of p.outputs) expect(o.pieces.reduce((a, x) => a + x.qty, 0), p.number).toBeLessThanOrEqual(o.qty);
+  }
+  for (const x of d.all("loomRuns")) {
+    const made = d.by("productions", "kind", "weave").filter((p) => p.status === "posted").flatMap((p) => p.outputs).flatMap((o) => o.pieces).filter((k) => k.runId === x.id);
+    expect(x.doffed, x.id).toBe(made.reduce((a, k) => a + k.qty, 0));
+    expect(x.woven, x.id).toBeGreaterThanOrEqual(x.doffed);
   }
   for (const v of d.all("reservations")) expect(v.used, v.id).toBeLessThanOrEqual(v.qty);
   for (const key of new Set(ITEM_KINDS.map((k) => INVENTORY_KEY[k]))) {

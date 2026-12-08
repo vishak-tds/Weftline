@@ -41,3 +41,15 @@
 | M2 | PDF text uses Figtree embedded in the file | The built-in PDF fonts have no ₹ |
 | M2 | Pieces, cones, dozens, sets and boxes show whole numbers; kg and metres show two decimals | "24,480.00 pcs" reads wrongly |
 | M2 | Stock ages are counted from the opening day, because production does not use stock yet | Real ages follow once milestones 3 and 4 consume it |
+| M3 | Every making step goes through one engine that weighs in against out and posts the stock voucher | One rule for valuation and loss in all departments; processing and garments reuse it in milestone 4 |
+| M3 | Warping and sizing give the same yarn back, so no making cost is added there | Making cost is added only where one item becomes another (fibre to yarn, yarn to cloth) |
+| M3 | Four-point grades (A to 8, B to 14 points per 100 sq yd) and the spinning lab and end-break limits are the company's own, and the screens say so | The four-point method is published (Cotton Incorporated, after ASTM D5430); grade limits are set by each mill and buyer |
+| M3 | The live loom shed is worked out from each loom's last shift | A demo has no loom sensors; stoppages and machine status shown there are real records |
+| M3 | The demo clock stands still within a day, so the floor enters minutes for a stoppage that is over | A live clock would make every stop zero minutes long |
+| M3 | Location on the floor app is checked against the unit's boundary with 50 m allowed; "At the gate, demo" stands in for a real position | Camera and location need HTTPS on a phone; the demo must work on a laptop |
+| M3 | Floor photos are stored small (up to 90 KB) inside the record | No file store in a demo; the record and its photo stay together |
+| M3 | A night-shift clock-in belongs to the day the shift began; up to an hour early counts for the next shift | Matches how mills count shifts; an early arrival is not put on the shift that is ending |
+| M3 | The seed file is stored by column | Half the size of plain rows (4.2 MB now), so first load stays quick as the seed grows |
+| M3 | A switched-off module's screens say so when opened by address, not only drop out of the menu | Switching off must hide a module everywhere; Production stays while any of its screens is on |
+| M3 | The page marks itself while changes are still being written to the browser's storage | Tests wait for it before a reload. Changes are batched for 40 ms, so closing the tab within that time can lose the last change |
+| M3 | In the seed, the weaving floor warps yarn from the group's own spinning first | So rolls woven in the demo trace back to bales; bought and opening yarn fills in when it runs short |

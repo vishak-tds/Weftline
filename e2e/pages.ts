@@ -8,7 +8,7 @@ const built = new Set<string>(MODULES.filter((m) => m.milestone <= BUILT_MILESTO
 export const screens = SCREENS.filter((s) => built.has(s.module));
 
 /** Someone whose role may do the work of each module. The administrator may only look at these. */
-const MAKER: Record<string, string> = { sales: "user_merch", pd: "user_merch", procurement: "user_purchase", inventory: "user_stores" };
+const MAKER: Record<string, string> = { sales: "user_merch", pd: "user_merch", procurement: "user_purchase", inventory: "user_stores", spinning: "user_spin", weaving: "user_weave", knitting: "user_knit", floor: "user_floor_wvg" };
 export const maker = (module: string): string => MAKER[module] ?? "user_admin";
 
 const id = <T extends { id: string }>(rows: T[], what: string, test: (x: T) => boolean): string => {
@@ -21,7 +21,17 @@ const golden = id(so, "golden order", (o) => o.buyerPo === "BW-27-10442");
 const po = world.all("purchaseOrders");
 const inside = id(world.all("gateEntries"), "vehicle inside", (g) => g.status === "inside");
 const toBuy = id(world.all("indents"), "indent to buy", (d) => d.status === "approved");
-const rejected = id(world.all("grns"), "receipt with rejects", (g) => g.lines.some((l) => l.rejected > l.returned));
+const grns = world.all("grns");
+// Rejects still in the store if there are any, otherwise rejects already sent back.
+const rejected = grns.find((g) => g.lines.some((l) => l.rejected > l.returned))?.id ?? id(grns, "receipt with rejects", (g) => g.lines.some((l) => l.rejected > 0));
+const made = world.all("productions").filter((p) => p.status === "posted");
+const madeOf = (kind: string) => id(made, `${kind} entry`, (p) => p.kind === kind);
+const machine = (code: string) => id(world.all("machines"), `machine ${code}`, (m) => m.code === code);
+const knitRuns = world.all("knitRuns");
+const running = id(knitRuns, "running programme", (x) => x.status === "running");
+const sets = world.all("warpSets");
+const warped = sets.find((x) => x.status === "warped");
+const roll = world.all("pkgs").find((k) => k.kind === "roll" && k.status === "open")!;
 
 export interface Detail {
   path: string;
@@ -81,4 +91,49 @@ export const details: Detail[] = [
   { path: "/stock/passes?new=1", module: "inventory" },
   { path: `/stock/passes?id=${id(world.all("gatePasses"), "pass out", (g) => g.status === "out")}`, module: "inventory" },
   { path: "/approvals?view=waiting", module: "overview", user: "user_md" },
+  // Spinning
+  { path: `/spinning/frames?id=${machine("RF-05")}`, module: "spinning" },
+  { path: `/spinning/laydown?mix=${world.all("items").find((i) => i.kind === "mixing")?.id ?? ""}`, module: "spinning" },
+  { path: "/spinning/lab?new=1", module: "spinning" },
+  { path: `/spinning/lab?id=${world.all("labTests").at(-1)!.id}`, module: "spinning" },
+  { path: "/spinning/lots?new=1", module: "spinning" },
+  { path: `/spinning/lots?id=${id(world.all("spinLots"), "running yarn lot", (l) => l.status === "running")}`, module: "spinning" },
+  { path: "/spinning/packing?new=1", module: "spinning" },
+  { path: `/spinning/packing?id=${madeOf("cone")}`, module: "spinning" },
+  { path: "/spinning/waste?new=1", module: "spinning" },
+  { path: `/spinning/waste?id=${madeOf("spinwaste")}`, module: "spinning" },
+  { path: "/spinning/stages?stage=RING", module: "spinning" },
+  // Weaving
+  { path: "/weaving/warping?new=1", module: "weaving" },
+  { path: `/weaving/warping?id=${sets.at(-1)!.id}`, module: "weaving" },
+  ...(warped ? [{ path: `/weaving/warping?size=${warped.id}`, module: "weaving" as const }] : []),
+  { path: `/weaving/beams?id=${id(world.all("pkgs"), "beam in store", (k) => k.kind === "beam" && k.status === "open")}`, module: "weaving" },
+  { path: `/weaving/looms?id=${machine("L-032")}`, module: "weaving" },
+  { path: `/weaving/shed?id=${machine("L-041")}`, module: "weaving" },
+  { path: `/weaving/picks?id=${machine("L-020")}`, module: "weaving" },
+  { path: "/weaving/doffs?new=1", module: "weaving" },
+  { path: `/weaving/doffs?id=${madeOf("weave")}`, module: "weaving" },
+  // Knitting
+  { path: `/knitting/machines?id=${machine("KM-05")}`, module: "knitting" },
+  { path: "/knitting/programmes?new=1", module: "knitting" },
+  { path: `/knitting/programmes?id=${running}`, module: "knitting" },
+  ...knitRuns.filter((x) => x.status === "planned").slice(0, 1).map((x) => ({ path: `/knitting/programmes?id=${x.id}`, module: "knitting" as const })),
+  { path: "/knitting/rolls?new=1", module: "knitting" },
+  { path: `/knitting/rolls?new=${running}`, module: "knitting" },
+  { path: `/knitting/rolls?id=${madeOf("knit")}`, module: "knitting" },
+  { path: "/knitting/yarn?issue=1", module: "knitting" },
+  { path: `/orders/book/${knitRuns.find((x) => x.orderId)!.orderId}`, module: "sales" },
+  // Production and the floor
+  { path: `/make/register?id=${madeOf("laydown")}`, module: "daily" },
+  { path: `/make/breakdowns?id=${id(world.all("breakdowns"), "open breakdown", (b) => b.status === "open")}`, module: "floor", user: "user_maint" },
+  { path: `/make/breakdowns?id=${id(world.all("breakdowns"), "breakdown being repaired", (b) => b.status === "working")}`, module: "floor", user: "user_maint" },
+  { path: `/make/checks?id=${id(world.all("floorChecks"), "open quality note", (c) => c.status === "open")}`, module: "floor", user: "user_quality" },
+  { path: `/make/stops?id=${id(world.all("stops"), "open stop", (x) => !x.to)}`, module: "floor" },
+  { path: "/make/stops?new=1", module: "floor" },
+  { path: "/daily/new?dept=knitting", module: "daily", user: "user_knit" },
+  { path: `/stock/labels?made=${madeOf("knit")}`, module: "inventory" },
+  { path: `/floor/qc?pkg=${roll.code}`, module: "floor" },
+  { path: "/floor/production", module: "floor", user: "user_floor_spn" },
+  { path: "/floor/production", module: "floor", user: "user_floor_knt" },
+  { path: "/floor", module: "floor", user: "user_floor_knt" },
 ];

@@ -4,6 +4,7 @@ import { DEPTS, type Dept } from "@/config/modules";
 import { execute, type AppDb, type Ctx } from "@/domain/core";
 import { EFF_FLOOR, postDailyReport } from "@/domain/daily";
 import { hash, rng } from "./random";
+import { floorDay } from "./floor";
 import { supplyDay } from "./supply";
 
 export { rng };
@@ -121,6 +122,7 @@ export function advanceDay(db: AppDb): { from: Day; to: Day; posted: number } {
   const today = db.get("settings", "demo.today")!.value;
   const next = addDays(today, 1);
   const posted = runDay(db, today, { today: next });
+  floorDay(db, today, { auto: false });
   supplyDay(db, next, { auto: false });
   db.tx((tx) => {
     tx.put("settings", { id: "demo.today", value: next });

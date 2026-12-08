@@ -6,7 +6,7 @@ import { ArrowUp, Eraser, Sparkles } from "lucide-react";
 import { BRAND } from "@/config/brand";
 import { STARTERS, ask, type Answer } from "@/assistant";
 import { productionAlerts } from "@/domain/daily";
-import { useDb, useMe, useQuery } from "./provider";
+import { useDb, useMe, useNow, useQuery } from "./provider";
 import { Round, cx } from "./kit";
 
 interface Turn {
@@ -25,6 +25,7 @@ const ChatContext = createContext<Chat | null>(null);
 export function ChatProvider({ children }: { children: ReactNode }) {
   const db = useDb();
   const { user, today } = useMe();
+  const now = useNow();
   const [state, setState] = useState<{ userId: string; turns: Turn[] }>({ userId: user.id, turns: [] });
   const turns = useMemo(() => (state.userId === user.id ? state.turns : []), [state, user.id]);
   const value = useMemo<Chat>(
@@ -35,12 +36,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         if (!q) return;
         setState((s) => {
           const prev = s.userId === user.id ? s.turns : [];
-          return { userId: user.id, turns: [...prev, { id: prev.length + 1, question: q, answer: ask(db, user, today, q) }] };
+          return { userId: user.id, turns: [...prev, { id: prev.length + 1, question: q, answer: ask(db, user, today, q, now) }] };
         });
       },
       clear: () => setState({ userId: user.id, turns: [] }),
     }),
-    [turns, db, user, today],
+    [turns, db, user, today, now],
   );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

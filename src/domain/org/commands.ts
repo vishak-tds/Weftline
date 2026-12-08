@@ -2,6 +2,7 @@ import { z } from "zod";
 import { fmtMonth } from "@/engine/dates";
 import { ACTIONS, ACTION_NAME, DEPTS, MODULES, type Action, type ModuleId, type Perms } from "@/config/modules";
 import { must, command, newId, rule, zNonNeg, zText } from "../core";
+import { LOCATION_USES } from "../schema";
 import type { ApprovalRule, Entity, Location, NumberSeries, PeriodLock, Role, Tenant, Unit, User } from "../schema";
 
 const MODULE_IDS = MODULES.map((m) => m.id) as [ModuleId, ...ModuleId[]];
@@ -126,7 +127,7 @@ export const saveUnit = command({
     }
     const id = newId(tx, "unit");
     const unit = tx.insert("units", { ...i, id, code, tenantId: ctx.tenantId });
-    tx.insert("locations", { id: newId(tx, "loc"), tenantId: ctx.tenantId, unitId: id, code: `${code}-ST`, name: `${i.name} store`, kind: "store", active: true });
+    tx.insert("locations", { id: newId(tx, "loc"), tenantId: ctx.tenantId, unitId: id, code: `${code}-ST`, name: `${i.name} store`, kind: "store", use: "stores", active: true });
     return unit;
   },
   summary: (i, o) => `${i.id ? "Changed" : "Added"} unit ${o.name}`,
@@ -143,6 +144,7 @@ export const saveLocation = command({
     code: zText("a code"),
     name: zText("a name"),
     kind: z.enum(["store", "wip", "qc", "transit", "party"]),
+    use: z.enum(["", ...LOCATION_USES]),
     active: z.boolean(),
   }),
   run: (tx, i, ctx): Location => {

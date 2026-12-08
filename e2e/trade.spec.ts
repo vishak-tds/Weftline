@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { as, become, pick, ready, watch } from "./helpers";
+import { as, become, pick, ready, saved, watch } from "./helpers";
 
 const text = (p: Page, name: string, value: string) => p.getByRole("textbox", { name, exact: true }).fill(value);
 
@@ -109,7 +109,7 @@ test("an order becomes an indent, a purchase order, a receipt, stock and a vouch
   await expect(page.locator(".tbl tbody tr")).toHaveCount(2);
 
   // It is still there after a reload, and the purchase order knows what came.
-  await page.waitForTimeout(400);
+  await saved(page);
   await page.reload();
   await ready(page);
   await page.goto(poUrl);
@@ -224,6 +224,7 @@ test("advancing a day receives yesterday's vehicle and sends the weekly grey clo
   await page.getByRole("button", { name: /^Account/ }).click();
   await page.getByRole("button", { name: "Advance a day" }).click();
   await expect(page.getByText(/It is now 4 Dec 2026/)).toBeVisible();
+  await saved(page);
   for (const path of ["/supply/receipts", "/stock/transfers"]) {
     await page.goto(path);
     await ready(page);

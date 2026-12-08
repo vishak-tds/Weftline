@@ -1,13 +1,15 @@
+import type { ModuleId } from "@/config/modules";
 import type { R } from "./core";
 import { findPkg } from "./inventory/packages";
+import { KIND_NAME } from "./production/post";
 
 export interface Found {
-  kind: "Package" | "Lot" | "Item" | "Sales order" | "Purchase order" | "Goods receipt" | "Gate entry" | "Transfer" | "Gate pass" | "Sample" | "Indent" | "Quote" | "Inquiry" | "Party" | "Design";
+  kind: "Package" | "Lot" | "Item" | "Sales order" | "Purchase order" | "Goods receipt" | "Gate entry" | "Transfer" | "Gate pass" | "Sample" | "Indent" | "Quote" | "Inquiry" | "Party" | "Design" | "Production entry" | "Breakdown" | "Quality note" | "Knit programme" | "Warp set" | "Yarn lot" | "Machine";
   id: string;
   title: string;
   note: string;
   href: string;
-  module: "sales" | "pd" | "procurement" | "inventory" | "masters";
+  module: ModuleId;
 }
 const same = (a: string, b: string): boolean => a.toLowerCase() === b;
 
@@ -47,6 +49,13 @@ export function searchAll(r: R, tenantId: string, text: string, limit: number, e
   take(r.all("inquiries"), (o) => [o.number, exact ? "" : o.title], (o) => ({ kind: "Inquiry", id: o.id, title: `${o.number} · ${o.title}`, note: party(o.partyId), href: `/orders/inquiries?id=${o.id}`, module: "sales" }));
   take(r.all("samples"), (o) => [o.number], (o) => ({ kind: "Sample", id: o.id, title: o.number, note: party(o.partyId), href: `/orders/samples?id=${o.id}`, module: "pd" }));
   take(r.all("designs"), (o) => [o.code, o.name], (o) => ({ kind: "Design", id: o.id, title: `${o.code} · ${o.name}`, note: "Design library", href: o.kind === "weave" ? `/orders/designs/${o.id}` : `/orders/designs?id=${o.id}`, module: "pd" }));
+  take(r.all("productions"), (o) => [o.number], (o) => ({ kind: "Production entry", id: o.id, title: o.number, note: `${KIND_NAME[o.kind]}, shift ${o.shift}`, href: `/make/register?id=${o.id}`, module: "daily" }));
+  take(r.all("breakdowns"), (o) => [o.number], (o) => ({ kind: "Breakdown", id: o.id, title: o.number, note: `${r.get("machines", o.machineId)?.code ?? ""}, ${o.what}`, href: `/make/breakdowns?id=${o.id}`, module: "floor" }));
+  take(r.all("floorChecks"), (o) => [o.number], (o) => ({ kind: "Quality note", id: o.id, title: o.number, note: o.what, href: `/make/checks?id=${o.id}`, module: "floor" }));
+  take(r.all("knitRuns"), (o) => [o.number], (o) => ({ kind: "Knit programme", id: o.id, title: o.number, note: r.get("items", o.itemId)?.name ?? "", href: `/knitting/programmes?id=${o.id}`, module: "knitting" }));
+  take(r.all("warpSets"), (o) => [o.number], (o) => ({ kind: "Warp set", id: o.id, title: o.number, note: r.get("items", o.itemId)?.name ?? "", href: `/weaving/warping?id=${o.id}`, module: "weaving" }));
+  take(r.all("spinLots"), (o) => [o.code], (o) => ({ kind: "Yarn lot", id: o.id, title: `Yarn lot ${o.code}`, note: r.get("items", o.itemId)?.name ?? "", href: `/spinning/lots?id=${o.id}`, module: "spinning" }));
+  take(r.all("machines"), (o) => [o.code, exact ? "" : o.name], (o) => ({ kind: "Machine", id: o.id, title: `${o.code} · ${o.name}`, note: r.get("units", o.unitId)?.name ?? "", href: `/masters/machines?id=${o.id}`, module: "masters" }));
   take(r.all("transfers"), (o) => [o.number], (o) => ({ kind: "Transfer", id: o.id, title: o.number, note: r.get("locations", o.toId)?.name ?? "", href: `/stock/transfers?id=${o.id}`, module: "inventory" }));
   take(r.all("gatePasses"), (o) => [o.number], (o) => ({ kind: "Gate pass", id: o.id, title: o.number, note: party(o.partyId), href: `/stock/passes?id=${o.id}`, module: "inventory" }));
   if (!exact) take(r.all("pkgs"), (o) => [o.code], (o) => ({ kind: "Package", id: o.id, title: o.code, note: r.get("items", o.itemId)?.name ?? "", href: `/stock/trace?code=${encodeURIComponent(o.code)}`, module: "inventory" }));

@@ -6,6 +6,7 @@ import type { Item, ItemKind, Location, Lot, Reservation, StockBal, StockMove, U
 
 export const ITEM_KIND_NAME: Record<ItemKind, string> = {
   cotton: "Cotton and fibre",
+  mixing: "Fibre in process",
   yarn: "Yarn",
   grey: "Grey fabric",
   finished: "Finished fabric",

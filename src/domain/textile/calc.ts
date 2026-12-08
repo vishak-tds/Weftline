@@ -58,6 +58,49 @@ export function ringGramsPerSpindle(ne: number, rpm: number, tpi: number, hours:
   return (inches * INCH_M * neToTex(ne)) / 1000;
 }
 
+/** Kilograms in a sheet of yarns: a warp set, a beam. */
+export const yarnKg = (ends: number, metres: number, ne: number): number => (ends * metres * neToTex(ne)) / 1e6;
+/** Metres of warp one kilogram holds, for a number of ends. */
+export const metresPerKg = (ends: number, ne: number): number => 1e6 / (ends * neToTex(ne));
+/** Cloth from a length of warp: the crimp is taken up in weaving. */
+export const clothFromWarp = (warpMetres: number, warpCrimp: number): number => warpMetres / (1 + warpCrimp / 100);
+/** Cloth woven by a number of picks. */
+export const picksToMetres = (picks: number, ppi: number): number => picks / (ppi / INCH_M);
+/** Picks a loom makes in a shift. */
+export const loomPicks = (rpm: number, minutes: number, effPct: number): number => rpm * minutes * (effPct / 100);
+
+/** Needles in a circular machine: the circumference in inches times the gauge. */
+export const needleCount = (diaIn: number, gauge: number): number => Math.round((Math.PI * diaIn * gauge) / 2) * 2;
+/** Kilograms an hour from a circular machine: each feeder lays one loop on each needle every turn. */
+export const knitKgPerHour = (rpm: number, feeders: number, needles: number, loopMm: number, ne: number, effPct: number): number => (rpm * 60 * feeders * needles * (loopMm / 1000) * neToTex(ne) * (effPct / 100)) / 1e6;
+/** Running metres in a roll of open-width cloth. */
+export const rollMetres = (kg: number, gsm: number, widthIn: number): number => (kg * 1000) / (gsm * widthIn * INCH_M);
+
+/** Four-point system: points for one fault by its length. Up to 3 in: 1, 6 in: 2, 9 in: 3, longer: 4. */
+export const faultPoints = (sizeMm: number): number => (sizeMm <= 76.2 ? 1 : sizeMm <= 152.4 ? 2 : sizeMm <= 228.6 ? 3 : 4);
+/** Four-point system: points counted in a roll. No yard can carry more than four. */
+export function cappedPoints(faults: { at: number; points: number }[]): number {
+  const yards = new Map<number, number>();
+  for (const f of faults) {
+    const y = Math.floor(f.at / 0.9144 + 1e-9);
+    yards.set(y, Math.min(4, (yards.get(y) ?? 0) + f.points));
+  }
+  return [...yards.values()].reduce((a, b) => a + b, 0);
+}
+
+/** Average weighted by quantity. */
+export const weightedMean = (rows: { v: number; w: number }[]): number => {
+  const w = rows.reduce((a, x) => a + x.w, 0);
+  return w === 0 ? 0 : rows.reduce((a, x) => a + x.v * x.w, 0) / w;
+};
+/** Spread as a percentage of the average (sample standard deviation). */
+export function cvPct(xs: number[]): number {
+  if (xs.length < 2) return 0;
+  const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+  if (m === 0) return 0;
+  return (Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1)) / m) * 100;
+}
+
 /** Four-point system: penalty points per 100 square yards. */
 export const fourPointScore = (points: number, metres: number, widthIn: number): number => {
   const yards = metres / 0.9144;

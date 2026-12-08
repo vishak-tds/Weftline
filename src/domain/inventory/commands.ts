@@ -17,7 +17,7 @@ function place(r: R, ctx: Ctx, id: string, field = "locationId"): { loc: Locatio
   return { loc, unit: must(r, "units", loc.unitId) };
 }
 /** Nobody may take stock another order holds. */
-function checkFree(tx: T, itemId: string, lotId: string, loc: Location, qty: Milli, forOrder: string, field: string): void {
+export function checkFree(tx: T, itemId: string, lotId: string, loc: Location, qty: Milli, forOrder: string, field: string): void {
   const at = { itemId, lotId, locationId: loc.id };
   const here = balanceAt(tx, at);
   const item = must(tx, "items", itemId);
@@ -26,7 +26,7 @@ function checkFree(tx: T, itemId: string, lotId: string, loc: Location, qty: Mil
   rule(free >= qty, `${item.name} in ${loc.name} is held for other orders: ${fmtQu(Math.max(0, free), item.uom)} free.`, field);
 }
 /** Uses up an order's own holding as its stock leaves. */
-function useReservation(tx: T, orderId: string, at: { itemId: string; lotId: string; locationId: string }, qty: Milli): void {
+export function spendReservation(tx: T, orderId: string, at: { itemId: string; lotId: string; locationId: string }, qty: Milli): void {
   let left = qty;
   for (const v of tx.by("reservations", "order", orderId)) {
     if (left <= 0) break;
@@ -85,7 +85,7 @@ export const issueStock = command({
       checkFree(tx, l.itemId, l.lotId, loc, l.qty, i.orderId, `lines.${n}.qty`);
       drawPkgs(tx, ctx, at, l.qty, { pkgIds: l.pkgIds });
       const value = -postStock(tx, ctx, { ...at, date: i.date, qty: -l.qty, docType: "issue", docId: id, reason: `${PURPOSES[i.purpose]} issue ${number}` });
-      if (i.orderId) useReservation(tx, i.orderId, at, l.qty);
+      if (i.orderId) spendReservation(tx, i.orderId, at, l.qty);
       return { itemId: l.itemId, lotId: l.lotId, qty: l.qty, value };
     });
     const post: PostLine[] = [];

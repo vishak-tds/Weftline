@@ -11,7 +11,7 @@ import { BRAND } from "@/config/brand";
 import { fmtDay, fmtMoment, fmtWeekday } from "@/engine/dates";
 import { readNotices } from "@/domain/org/commands";
 import { noticesFor } from "@/domain/overview";
-import { MoreAreas, PersonRow, areaOf, splitAreas, useAreas, useAreaTabs, useUi } from "./frame";
+import { MoreAreas, PersonRow, splitAreas, useAreas, useAreaTabs, useHere, useUi } from "./frame";
 import { Avatar, Button, Empty, Popover, Segmented, cx } from "./kit";
 import { Icon } from "./icon";
 import { Logo } from "./logo";
@@ -70,7 +70,8 @@ export function Page({
     // On the root too, so drawers and menus rendered outside the page carry the same colour.
     document.documentElement.dataset.dept = tint;
   }, [tint]);
-  const allowed = !access || can(access.module, access.action ?? "view");
+  const off = !!access && !tenant.modules.includes(access.module);
+  const allowed = !off && (!access || can(access.module, access.action ?? "view"));
   const current = activeTab ?? tabs?.find((t) => t.href === path)?.href;
 
   return (
@@ -108,7 +109,11 @@ export function Page({
             </>
           ) : (
             <div className="card">
-              <Empty title="Your role does not include this screen">Ask the system administrator, or switch person from the menu at the top right.</Empty>
+              {off ? (
+                <Empty title="This part is switched off for the company">The administrator can switch it on in Settings, Company.</Empty>
+              ) : (
+                <Empty title="Your role does not include this screen">Ask the system administrator, or switch person from the menu at the top right.</Empty>
+              )}
             </div>
           )}
         </div>
@@ -150,12 +155,11 @@ function FolderTab({ tab, on, hub }: { tab: Tab; on: boolean; hub?: boolean }) {
 
 function TopBar() {
   const areas = useAreas();
-  const path = usePathname();
   const ui = useUi();
-  const here = areaOf(path);
+  const here = useHere(areas);
   const { role } = useMe();
   const { shown, more } = splitAreas(areas, 7);
-  const home = role.home.startsWith("/hub") ? role.home : (areas[0]?.href ?? "/");
+  const home = role.home;
   return (
     <div className="relative mx-auto flex w-full max-w-[1760px] items-center justify-between gap-4 px-5 pt-4 md:px-8">
       <Link href={home} className="flex items-center gap-2.5 rounded-xl text-white">
@@ -193,7 +197,7 @@ function TopBar() {
   );
 }
 
-function Notices() {
+export function Notices() {
   const { user } = useMe();
   const run = useRun();
   const router = useRouter();
@@ -255,7 +259,7 @@ function Notices() {
   );
 }
 
-function Account() {
+export function Account() {
   const { user, role, tenant } = useMe();
   const { signIn, signOut, density, setDensity } = useSession();
   const ui = useUi();

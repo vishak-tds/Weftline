@@ -2,11 +2,12 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pack } from "@/engine/pack";
 import { buildWorld } from "./world";
 
 const started = Date.now();
 const data = buildWorld().dump();
-const json = JSON.stringify(data);
+const json = JSON.stringify(pack(data));
 const version = createHash("sha256").update(json).digest("hex").slice(0, 12);
 const dir = path.join(process.cwd(), "public", "seed");
 fs.rmSync(dir, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { as, ready, watch } from "./helpers";
+import { as, ready, saved, watch } from "./helpers";
 
 test("sign in, switch person, sign out", async ({ page }) => {
   const bad = watch(page);
@@ -39,7 +39,7 @@ test("a daily report is entered, refused twice, survives a reload, is cancelled,
   await expect(page).toHaveTitle(/^.+ · /);
   const title = await page.getByRole("dialog").getByRole("heading").first().innerText();
   expect(title).toMatch(/^DPR\/26-27\/\d{5}$/);
-  await page.waitForTimeout(250);
+  await saved(page);
   await page.reload();
   await expect(page.getByRole("dialog").getByRole("heading", { name: title })).toBeVisible();
 
@@ -141,8 +141,20 @@ test("a locked month refuses entries and the switch-off of a module hides it eve
 
   await page.goto("/settings/company");
   await ready(page);
+  // Production keeps its floor screens, so it stays in the menu without daily reports, but opens on stoppages.
+  const production = page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Production" });
+  await expect(production).toHaveAttribute("href", "/make");
   await page.getByRole("switch", { name: "Daily reports" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Production" })).toHaveCount(0);
+  await expect(production).toHaveAttribute("href", "/make/stops");
+  await saved(page);
+  await page.goto("/make/stops");
+  await ready(page);
+  await expect(page.getByRole("link", { name: "Daily reports", exact: true })).toHaveCount(0);
+  await page.goto("/daily");
+  await ready(page);
+  await expect(page.getByText("This part is switched off for the company")).toBeVisible();
+  await page.goto("/settings/company");
+  await ready(page);
   await page.getByRole("switch", { name: "Daily reports" }).click();
-  await expect(page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Production" })).toHaveCount(1);
+  await expect(production).toHaveAttribute("href", "/make");
 });

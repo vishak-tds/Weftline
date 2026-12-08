@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { Factory, Plus, X } from "lucide-react";
 import { DEPT_INFO, type Dept } from "@/config/modules";
 import { EFF_FLOOR, REJECT_CEILING, postDailyReport } from "@/domain/daily";
 import { inScope } from "@/domain/core";
+import { shiftFromFloor } from "@/domain/floor/queries";
 import type { DailyReport, StopReason, Unit } from "@/domain/schema";
 import { addDays, fmtDay } from "@/engine/dates";
 import { fmtInt, fmtPct, fmtQty, ratioBp } from "@/engine/num";
@@ -13,7 +14,7 @@ import { Button, ButtonLink, Card, CardHead, Empty, Field, Pill, Round } from "@
 import { NumInput, formKeys } from "@/ui/form";
 import { Gauge } from "@/ui/charts";
 import { Page } from "@/ui/page";
-import { useCan, useMe, useQuery, useRun } from "@/ui/provider";
+import { useCan, useMe, useNow, useQuery, useRun, useToast } from "@/ui/provider";
 import { toneAbove, toneBelow } from "@/ui/tone";
 
 export default function NewDailyPage() {
@@ -57,6 +58,8 @@ interface Draft {
 function Entry({ unit, dept, units, onUnit }: { unit: Unit; dept: Dept; units: Unit[]; onUnit: (id: string) => void }) {
   const router = useRouter();
   const run = useRun();
+  const toast = useToast();
+  const now = useNow();
   const { today } = useMe();
   const info = DEPT_INFO[dept];
   const { reports, reasons, lock } = useQuery(
@@ -96,6 +99,13 @@ function Entry({ unit, dept, units, onUnit }: { unit: Unit; dept: Dept; units: U
   const lost = d.stops.reduce((a, s) => a + (s.minutes ?? 0), 0);
   const last = lastOf(d.shift);
   const shifts = free(d.date);
+  const onFloor = dept === "spinning" || dept === "weaving" || dept === "knitting";
+  const floor = useQuery((r) => (onFloor && d.shift ? shiftFromFloor(r, unit, d.date, d.shift, now) : undefined), [onFloor, unit, d.date, d.shift, now]);
+  const fill = () => {
+    if (!floor) return;
+    set({ qty: floor.qty, reject: floor.reject, waste: floor.waste, running: floor.running, installed: floor.installed, effBp: floor.effBp, stops: floor.stops.length ? floor.stops.map((x, i) => ({ key: i + 1, ...x })) : [{ key: 1, reasonId: "" }] });
+    toast("good", "Filled from the floor. Check the figures before saving.");
+  };
 
   const save = () => {
     const need: [keyof Draft, string][] = [
@@ -195,7 +205,18 @@ function Entry({ unit, dept, units, onUnit }: { unit: Unit; dept: Dept; units: U
           </div>
         </Card>
         <Card>
-          <CardHead title="Output" sub={last ? `Last shift ${d.shift}: ${fmtQty(last.qty)} ${info.uom} at ${fmtPct(last.effBp)} on ${fmtDay(last.date)}` : undefined} />
+          <CardHead
+            title="Output"
+            sub={last ? `Last shift ${d.shift}: ${fmtQty(last.qty)} ${info.uom} at ${fmtPct(last.effBp)} on ${fmtDay(last.date)}` : undefined}
+            action={
+              onFloor && (
+                <Button small onClick={fill} disabled={!floor}>
+                  <Factory size={14} aria-hidden /> Fill from the floor
+                </Button>
+              )
+            }
+          />
+          {onFloor && d.shift && <p className="-mt-1 mb-4 text-[13px] text-muted">{floor ? `The floor entered ${floor.from.join(", ")} for this shift.` : "Nothing was entered on the floor for this shift yet."}</p>}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {q("qty", "Output", info.uom, true)}
             {q("target", "Target", info.uom, true)}

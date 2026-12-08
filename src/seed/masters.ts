@@ -54,20 +54,36 @@ export function seedMasters(db: AppDb, ctx: Ctx): (code: string) => string {
   it("cotton", "FB-MOD", "Modal staple fibre 1.0D", "kg", "5504", 236, 10000, { staple: 39, micronaire: 0, strength: 34, trash: 0, moisture: 12, origin: "Imported" });
   it("cotton", "FB-ORG", "Organic cotton 29 mm", "kg", "5201", 198, 30000, { staple: 29, micronaire: 4, strength: 29, trash: 3, moisture: 8, origin: "Madhya Pradesh" });
 
-  it("yarn", "Y-20KH", "20s combed hosiery", "kg", "5205", 262, 9000, { ne: 20, ply: 1, system: "Combed", blend: "100% cotton", tpi: 16, csp: 2900, use: "Knitting" });
-  it("yarn", "Y-30KH", "30s combed hosiery", "kg", "5205", 278, 15000, { ne: 30, ply: 1, system: "Combed", blend: "100% cotton", tpi: 19.2, csp: 2850, use: "Knitting" });
-  it("yarn", "Y-40CW", "40s combed compact warp", "kg", "5205", 318, 14000, { ne: 40, ply: 1, system: "Compact", blend: "100% cotton", tpi: 26.5, csp: 3100, use: "Warp" });
-  it("yarn", "Y-40CF", "40s combed weft", "kg", "5205", 304, 9000, { ne: 40, ply: 1, system: "Combed", blend: "100% cotton", tpi: 25, csp: 2950, use: "Weft" });
-  it("yarn", "Y-60CW", "60s combed compact warp", "kg", "5205", 392, 6000, { ne: 60, ply: 1, system: "Compact", blend: "100% cotton", tpi: 33, csp: 3000, use: "Warp" });
-  it("yarn", "Y-60CF", "60s combed weft", "kg", "5205", 376, 4000, { ne: 60, ply: 1, system: "Combed", blend: "100% cotton", tpi: 31, csp: 2850, use: "Weft" });
-  it("yarn", "Y-2-80", "2/80s combed gassed", "kg", "5205", 548, 2500, { ne: 80, ply: 2, system: "Combed", blend: "100% cotton", tpi: 36, csp: 2900, use: "Warp" });
-  it("yarn", "Y-20OE", "20s open end", "kg", "5205", 204, 6000, { ne: 20, ply: 1, system: "Open end", blend: "100% cotton", tpi: 19, csp: 2000, use: "Weft" });
-  it("yarn", "Y-16CD", "16s carded warp", "kg", "5205", 232, 5000, { ne: 16, ply: 1, system: "Carded", blend: "100% cotton", tpi: 17, csp: 2500, use: "Warp" });
-  it("yarn", "Y-30OR", "30s organic combed", "kg", "5205", 312, 5000, { ne: 30, ply: 1, system: "Combed", blend: "100% organic cotton", tpi: 19.2, csp: 2850, use: "Knitting" });
-  it("yarn", "Y-30CM", "30s cotton modal 60/40", "kg", "5205", 318, 3000, { ne: 30, ply: 1, system: "Combed", blend: "60% cotton, 40% modal", tpi: 19, csp: 2750, use: "Knitting" });
+  const mix = (code: string, name: string, rate: number, blend: string, staple: number, micMin: number, micMax: number, strength: number, trash: number, realisation: number) =>
+    it("mixing", code, name, "kg", "5203", rate, 0, { blend, staple, micMin, micMax, strength, trash, realisation });
+  mix("MX-FINE", "Combed fine mixing", 178, "60% MCU-5, 40% S-6", 30, 3.6, 4.1, 29, 3.2, 74.5);
+  mix("MX-HOS", "Combed hosiery mixing", 164, "75% S-6, 25% J-34", 28, 3.9, 4.4, 28, 3.6, 76);
+  mix("MX-CARD", "Carded mixing", 160, "60% S-6, 40% J-34", 27.5, 4, 4.5, 27, 4, 86);
+  mix("MX-ORG", "Organic mixing", 200, "100% organic", 28.5, 3.8, 4.3, 28, 3.4, 76);
+  mix("MX-MOD", "Cotton modal mixing", 208, "60% S-6, 40% modal", 30, 0, 0, 29, 2.4, 84);
+  const wst = (code: string, name: string, rate: number, from: string, soft: string) => it("waste", code, name, "kg", "5202", rate, 0, { from, soft });
+  wst("W-COMB", "Comber noil", 108, "spinning", "Soft");
+  wst("W-FLAT", "Flat strips", 62, "spinning", "Soft");
+  wst("W-DROP", "Blowroom and card droppings", 24, "spinning", "Droppings");
+  wst("W-HARD-S", "Hard waste, spinning", 72, "spinning", "Hard");
+  wst("W-HARD-W", "Hard waste, weaving", 64, "weaving", "Hard");
+  wst("W-KNIT", "Knitting waste", 58, "knitting", "Hard");
 
+  it("yarn", "Y-20KH", "20s combed hosiery", "kg", "5205", 262, 9000, { ne: 20, ply: 1, system: "Combed", blend: "100% cotton", tpi: 16, csp: 2900, use: "Knitting", mixing: "MX-HOS", making: 62 });
+  it("yarn", "Y-30KH", "30s combed hosiery", "kg", "5205", 278, 15000, { ne: 30, ply: 1, system: "Combed", blend: "100% cotton", tpi: 19.2, csp: 2850, use: "Knitting", mixing: "MX-HOS", making: 78 });
+  it("yarn", "Y-40CW", "40s combed compact warp", "kg", "5205", 318, 14000, { ne: 40, ply: 1, system: "Compact", blend: "100% cotton", tpi: 26.5, csp: 3100, use: "Warp", mixing: "MX-FINE", making: 100 });
+  it("yarn", "Y-40CF", "40s combed weft", "kg", "5205", 304, 9000, { ne: 40, ply: 1, system: "Combed", blend: "100% cotton", tpi: 25, csp: 2950, use: "Weft", mixing: "MX-FINE", making: 94 });
+  it("yarn", "Y-60CW", "60s combed compact warp", "kg", "5205", 392, 6000, { ne: 60, ply: 1, system: "Compact", blend: "100% cotton", tpi: 33, csp: 3000, use: "Warp", mixing: "MX-FINE", making: 150 });
+  it("yarn", "Y-60CF", "60s combed weft", "kg", "5205", 376, 4000, { ne: 60, ply: 1, system: "Combed", blend: "100% cotton", tpi: 31, csp: 2850, use: "Weft", mixing: "MX-FINE", making: 140 });
+  it("yarn", "Y-2-80", "2/80s combed gassed", "kg", "5205", 548, 2500, { ne: 80, ply: 2, system: "Combed", blend: "100% cotton", tpi: 36, csp: 2900, use: "Warp", mixing: "", making: 0 });
+  it("yarn", "Y-20OE", "20s open end", "kg", "5205", 204, 6000, { ne: 20, ply: 1, system: "Open end", blend: "100% cotton", tpi: 19, csp: 2000, use: "Weft", mixing: "MX-CARD", making: 34 });
+  it("yarn", "Y-16CD", "16s carded warp", "kg", "5205", 232, 5000, { ne: 16, ply: 1, system: "Carded", blend: "100% cotton", tpi: 17, csp: 2500, use: "Warp", mixing: "MX-CARD", making: 46 });
+  it("yarn", "Y-30OR", "30s organic combed", "kg", "5205", 312, 5000, { ne: 30, ply: 1, system: "Combed", blend: "100% organic cotton", tpi: 19.2, csp: 2850, use: "Knitting", mixing: "MX-ORG", making: 80 });
+  it("yarn", "Y-30CM", "30s cotton modal 60/40", "kg", "5205", 318, 3000, { ne: 30, ply: 1, system: "Combed", blend: "60% cotton, 40% modal", tpi: 19, csp: 2750, use: "Knitting", mixing: "MX-MOD", making: 84 });
+
+  // Making cost of cloth: 8 paise a pick per inch for air-jet, 11 for the wide and dobby looms.
   const woven = (code: string, name: string, rate: number, hsn: string, structure: string, warpNe: number, weftNe: number, epi: number, ppi: number, widthIn: number, wc: number, fc: number) =>
-    it("grey", code, name, "m", hsn, rate, 20000, { structure, warpNe, weftNe, epi, ppi, widthIn, warpCrimp: wc, weftCrimp: fc, gsmKnit: 0, loopMm: 0 });
+    it("grey", code, name, "m", hsn, rate, 20000, { structure, warpNe, weftNe, epi, ppi, widthIn, warpCrimp: wc, weftCrimp: fc, gsmKnit: 0, loopMm: 0, making: Math.round(ppi * (widthIn > 80 || structure === "Dobby" ? 11 : 8)) / 100 });
   woven("G-POP40", "Poplin 40x40 132x72 63 in", 66, "5208", "Plain", 40, 40, 132, 72, 63, 8, 5);
   woven("G-POP60", "Fine poplin 60x60 165x104 63 in", 88, "5208", "Plain", 60, 60, 165, 104, 63, 8, 5);
   woven("G-CAM60", "Cambric 60x60 92x88 63 in", 62, "5208", "Plain", 60, 60, 92, 88, 63, 6, 5);
@@ -76,7 +92,7 @@ export function seedMasters(db: AppDb, ctx: Ctx): (code: string) => string {
   woven("G-SAT60", "Satin 60x60 173x120 120 in", 168, "5208", "Satin", 60, 60, 173, 120, 120, 6, 4);
   woven("G-DOB80", "Dobby 2/80 shirting 100x80 63 in", 142, "5208", "Dobby", 40, 40, 100, 80, 63, 7, 5);
   const knit = (code: string, name: string, rate: number, structure: string, ne: number, gsm: number, widthIn: number, loopMm: number) =>
-    it("grey", code, name, "kg", "6006", rate, 3000, { structure, warpNe: 0, weftNe: ne, epi: 0, ppi: 0, widthIn, warpCrimp: 0, weftCrimp: 0, gsmKnit: gsm, loopMm });
+    it("grey", code, name, "kg", "6006", rate, 3000, { structure, warpNe: 0, weftNe: ne, epi: 0, ppi: 0, widthIn, warpCrimp: 0, weftCrimp: 0, gsmKnit: gsm, loopMm, making: structure === "Single jersey" ? 14 : 18 });
   knit("K-SJ160", "Single jersey 30s 160 GSM", 322, "Single jersey", 30, 160, 72, 2.8);
   knit("K-PQ220", "Pique 20s 220 GSM", 312, "Pique", 20, 220, 72, 2.95);
   knit("K-IL200", "Interlock 30s 200 GSM", 338, "Interlock", 30, 200, 68, 2.7);
@@ -181,9 +197,9 @@ export function seedMasters(db: AppDb, ctx: Ctx): (code: string) => string {
   mc("unit_wvg", "weaving", "SZ-01", "Sizing machine 1", "Sizing", "Benninger", 2018, "14 cylinders");
   for (let n = 1; n <= 120; n++) {
     const air = n <= 96;
-    mc("unit_wvg", "weaving", `L-${String(n).padStart(3, "0")}`, `Loom ${n}`, air ? "Air-jet loom" : "Rapier loom", air ? "Toyota" : "Picanol", air ? 2019 : 2021, air ? "850 rpm, 190 cm" : "520 rpm, 340 cm", n === 14 || n === 77 ? "maintenance" : n === 41 ? "stopped" : "running");
+    mc("unit_wvg", "weaving", `L-${String(n).padStart(3, "0")}`, `Loom ${n}`, air ? "Air-jet loom" : "Rapier loom", air ? "Toyota" : "Picanol", air ? 2019 : 2021, air ? "800 rpm, 190 cm" : "500 rpm, 340 cm", n === 14 || n === 77 ? "maintenance" : n === 41 ? "stopped" : "running");
   }
-  for (let n = 1; n <= 28; n++) mc("unit_knt", "knitting", `KM-${pad(n)}`, `Knitting machine ${n}`, n <= 18 ? "Single jersey" : n <= 24 ? "Interlock" : "Fleece", n <= 18 ? "Mayer" : "Terrot", 2017 + (n % 5), n <= 18 ? "30 in, 28 gauge, 96 feeders" : "30 in, 24 gauge", n === 20 ? "maintenance" : "running");
+  for (let n = 1; n <= 28; n++) mc("unit_knt", "knitting", `KM-${pad(n)}`, `Knitting machine ${n}`, n <= 18 ? "Single jersey" : n <= 24 ? "Interlock" : "Fleece", n <= 18 ? "Mayer" : "Terrot", 2017 + (n % 5), n <= 18 ? "26 in, 28 gauge, 78 feeders, 18 rpm" : n <= 24 ? "30 in, 24 gauge, 72 feeders, 17 rpm" : "30 in, 20 gauge, 60 feeders, 17 rpm", n === 20 ? "maintenance" : "running");
   for (const [code, name, type, make, cap] of [
     ["SG-01", "Singeing and desizing", "Pretreatment", "Osthoff", "90 m/min"], ["BL-01", "Continuous bleaching range", "Pretreatment", "Benninger", "80 m/min"], ["MR-01", "Mercerising range", "Pretreatment", "Benninger", "60 m/min"],
     ["CPB-01", "Cold pad batch 1", "Dyeing", "Kuesters", "45 m/min"], ["CPB-02", "Cold pad batch 2", "Dyeing", "Kuesters", "45 m/min"], ["JG-01", "Jigger 1", "Dyeing", "Yamuna", "1,000 m"], ["JG-02", "Jigger 2", "Dyeing", "Yamuna", "1,000 m"],

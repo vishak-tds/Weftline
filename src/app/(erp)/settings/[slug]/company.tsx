@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Building2, MapPin, Pencil, Plus } from "lucide-react";
 import { BUILT_MILESTONE, DEPTS, DEPT_INFO, MODULES } from "@/config/modules";
 import { saveEntity, saveLocation, saveUnit, setFinanceMode, setModule } from "@/domain/org/commands";
+import { USE_NAME } from "@/domain/org/places";
 import type { Entity, Location, Unit } from "@/domain/schema";
 import { Button, Card, CardHead, Drawer, Field, Pill, Round, Segmented, Toggle } from "@/ui/kit";
 import { formKeys } from "@/ui/form";
@@ -195,13 +196,14 @@ export function Units() {
           { key: "code", label: "Code", value: (x) => x.l.code },
           { key: "name", label: "Location", value: (x) => x.l.name },
           { key: "unit", label: "Unit", value: (x) => x.unit },
-          { key: "kind", label: "Kind", value: (x) => LOC_KIND[x.l.kind] },
+          { key: "kind", label: "Kind", value: (x) => LOC_KIND[x.l.kind], wideOnly: true },
+          { key: "use", label: "Used for", value: (x) => (x.l.use ? USE_NAME[x.l.use] : "–"), roomy: true },
           { key: "lines", label: "Stock lines", right: true, value: (x) => x.lines },
           { key: "active", label: "Record", value: (x) => (x.l.active ? "Open" : "Closed"), wideOnly: true },
         ]}
         actions={
           edit && (
-            <Button variant="dark" small className="!h-10" onClick={() => setLoc({ id: "", unitId: d.units[0]?.id ?? "", code: "", name: "", kind: "store", active: true })}>
+            <Button variant="dark" small className="!h-10" onClick={() => setLoc({ id: "", unitId: d.units[0]?.id ?? "", code: "", name: "", kind: "store", use: "", active: true })}>
               <Plus size={16} aria-hidden /> New location
             </Button>
           )
@@ -307,7 +309,7 @@ function LocForm({ draft, units, onDone }: { draft: LocDraft; units: Unit[]; onD
   const [v, setV] = useState(draft);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = () => {
-    const res = run(saveLocation, { id: v.id, unitId: v.unitId, code: v.code, name: v.name, kind: v.kind, active: v.active }, "Location saved.");
+    const res = run(saveLocation, { id: v.id, unitId: v.unitId, code: v.code, name: v.name, kind: v.kind, use: v.use, active: v.active }, "Location saved.");
     if (res.ok) onDone();
     else setErrors(res.fields);
   };
@@ -334,6 +336,18 @@ function LocForm({ draft, units, onDone }: { draft: LocDraft; units: Unit[]; onD
         {(p) => (
           <select {...p} className="input" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as Location["kind"] })}>
             {Object.entries(LOC_KIND).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Used for" hint="Where the screens put goods of this kind in the unit" error={errors.use}>
+        {(p) => (
+          <select {...p} className="input" value={v.use} onChange={(e) => setV({ ...v, use: e.target.value as LocDraft["use"] })}>
+            <option value="">Nothing in particular</option>
+            {Object.entries(USE_NAME).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>

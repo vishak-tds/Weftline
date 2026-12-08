@@ -11,8 +11,8 @@ export interface Place {
   locationId: string;
   ownerId?: string;
 }
-export const PKG_NAME: Record<Pkg["kind"], string> = { bale: "Bale", bag: "Cone bag", beam: "Beam", roll: "Roll", batch: "Dye batch", bundle: "Bundle", carton: "Carton", drum: "Drum", box: "Box" };
-export const PKG_PREFIX: Record<Pkg["kind"], string> = { bale: "BL", bag: "BG", beam: "BM", roll: "RL", batch: "BT", bundle: "BN", carton: "CN", drum: "DR", box: "BX" };
+export const PKG_NAME: Record<Pkg["kind"], string> = { bale: "Bale", mix: "Laydown", bag: "Cone bag", pallet: "Cone pallet", set: "Warp set", beam: "Beam", roll: "Roll", batch: "Dye batch", bundle: "Bundle", carton: "Carton", drum: "Drum", box: "Box" };
+export const PKG_PREFIX: Record<Pkg["kind"], string> = { bale: "BL", mix: "MX", bag: "BG", pallet: "PL", set: "WS", beam: "BM", roll: "RL", batch: "BT", bundle: "BN", carton: "CN", drum: "DR", box: "BX" };
 
 /** "BL000123": the letters say what it is, so a torn label can still be read. */
 export function pkgCode(tx: T, kind: Pkg["kind"]): string {
@@ -100,14 +100,18 @@ export function findPkg(r: R, tenantId: string, code: string): Pkg | undefined {
 }
 
 /* ---------- trace ---------- */
-export const STAGES = ["Bales", "Yarn", "Beams", "Grey rolls", "Dye batches", "Finished rolls", "Cut bundles", "Cartons", "Other"] as const;
+export const STAGES = ["Bales", "Laydowns", "Yarn", "Beams", "Grey rolls", "Dye batches", "Finished rolls", "Cut bundles", "Cartons", "Other"] as const;
 export type Stage = (typeof STAGES)[number];
 export function stageOf(r: R, k: Pkg): Stage {
   switch (k.kind) {
     case "bale":
       return "Bales";
+    case "mix":
+      return "Laydowns";
     case "bag":
+    case "pallet":
       return "Yarn";
+    case "set":
     case "beam":
       return "Beams";
     case "roll":

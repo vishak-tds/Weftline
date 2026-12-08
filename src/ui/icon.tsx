@@ -59,6 +59,15 @@ import {
   Users,
   Workflow,
   Wrench,
+  Activity,
+  Blend,
+  Calculator,
+  Camera,
+  Gauge,
+  Layers,
+  Recycle,
+  Scissors,
+  Smartphone,
   type LucideIcon,
 } from "lucide-react";
 
@@ -122,6 +131,15 @@ const ICONS: Record<string, LucideIcon> = {
   "undo-2": Undo2,
   users: Users,
   workflow: Workflow,
+  activity: Activity,
+  blend: Blend,
+  calculator: Calculator,
+  camera: Camera,
+  gauge: Gauge,
+  layers: Layers,
+  recycle: Recycle,
+  scissors: Scissors,
+  smartphone: Smartphone,
   wrench: Wrench,
 };
 

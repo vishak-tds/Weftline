@@ -16,6 +16,8 @@ export interface Ask {
   r: R;
   user: User;
   today: Day;
+  /** The demo clock when the question was asked. */
+  now: string;
   dept?: Dept;
   text: string;
 }

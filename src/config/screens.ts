@@ -25,11 +25,19 @@ export const AREAS = [
   { id: "supply", name: "Supply", icon: "truck" },
   { id: "stock", name: "Stock", icon: "boxes" },
   { id: "make", name: "Production", icon: "factory" },
+  { id: "spinning", name: "Spinning", icon: "spool", under: "make" },
+  { id: "weaving", name: "Weaving", icon: "grid-3x3", under: "make" },
+  { id: "knitting", name: "Knitting", icon: "circle-dot-dashed", under: "make" },
   { id: "approvals", name: "Approvals", icon: "stamp" },
   { id: "masters", name: "Masters", icon: "library" },
   { id: "settings", name: "Settings", icon: "settings" },
 ] as const;
 export type AreaId = (typeof AREAS)[number]["id"];
+/** The area a department sits under for people who work across departments. */
+export const parentArea = (id: AreaId): AreaId | undefined => {
+  const a = AREAS.find((x) => x.id === id);
+  return a && "under" in a ? a.under : undefined;
+};
 
 export const HUB_IDS = ["group", ...DEPTS] as const;
 export type HubId = (typeof HUB_IDS)[number];
@@ -48,6 +56,19 @@ export const SETTINGS: { slug: string; title: string; about: string; icon: strin
   { slug: "periods", title: "Periods", about: "Lock finished months", icon: "lock", keywords: "close month" },
   { slug: "audit", title: "Audit log", about: "Every change, by whom and when", icon: "scroll-text", keywords: "history trail" },
   { slug: "demo", title: "Demo controls", about: "Reset the data or move the date", icon: "flask-conical", keywords: "reset advance day clock restart" },
+];
+
+/** The phone screens. They also open on a computer. */
+export const FLOOR_SCREENS: { id: string; path: string; title: string; about: string; icon: string; keywords?: string; module?: ModuleId; action?: Action }[] = [
+  { id: "home", path: "/floor", title: "Floor app", about: "The shift on a phone", icon: "smartphone" },
+  { id: "clock", path: "/floor/clock", title: "Clock in or out", about: "At the gate, with your location", icon: "clock", keywords: "attendance punch", action: "create" },
+  { id: "production", path: "/floor/production", title: "Enter production", about: "This shift, machine by machine", icon: "clipboard-plus", keywords: "output picks doff" },
+  { id: "stop", path: "/floor/stop", title: "Stop or start a machine", about: "With the reason", icon: "octagon-pause", keywords: "stoppage downtime", action: "create" },
+  { id: "scan", path: "/floor/scan", title: "Scan a package", about: "Bale, cone, beam or roll", icon: "scan-line", keywords: "barcode qr", module: "inventory" },
+  { id: "issue", path: "/floor/issue", title: "Issue to the floor", about: "Yarn from the godown to the machines", icon: "arrow-up-from-line", keywords: "yarn weft material", action: "create" },
+  { id: "qc", path: "/floor/qc", title: "Quality photo", about: "Show a fault to the quality team", icon: "camera", keywords: "defect picture", action: "create" },
+  { id: "approvals", path: "/floor/approvals", title: "Approvals on the floor", about: "Decide from the phone", icon: "stamp", keywords: "approve", module: "overview", action: "approve" },
+  { id: "breakdown", path: "/floor/breakdown", title: "Report a breakdown", about: "Calls the maintenance team", icon: "wrench", keywords: "repair", action: "create" },
 ];
 
 export const SCREENS: Screen[] = [
@@ -95,12 +116,42 @@ export const SCREENS: Screen[] = [
   { id: "stock.passes", path: "/stock/passes", title: "Gate passes", about: "Goods sent out, returnable or not", area: "stock", module: "inventory", icon: "ticket", keywords: "returnable rgp nrgp" },
   { id: "stock.labels", path: "/stock/labels", title: "Labels", about: "Barcode and QR labels for packages", area: "stock", module: "inventory", icon: "barcode", keywords: "print barcode qr sticker" },
   { id: "stock.scan", path: "/stock/scan", title: "Scan", about: "Look up a code by camera, picture or typing", area: "stock", module: "inventory", icon: "scan-line", keywords: "camera barcode qr lookup" },
+  { id: "make.hub", path: "/make", title: "Production overview", tab: "Overview", about: "Floors, machines stopped and work waiting", area: "make", module: "daily", icon: "factory", keywords: "production dashboard floor" },
   { id: "daily.list", path: "/daily", title: "Daily reports", about: "Output, stops and waste, shift by shift", area: "make", module: "daily", icon: "clipboard-list", keywords: "production dpr shift efficiency" },
   { id: "daily.new", path: "/daily/new", title: "New daily report", about: "Enter a shift's production", area: "make", module: "daily", action: "create", icon: "clipboard-plus", keywords: "enter add production" },
+  { id: "make.register", path: "/make/register", title: "Production entries", tab: "Entries", about: "What went in, what came out and what was lost", area: "make", module: "daily", icon: "scroll-text", keywords: "register batch doff laydown weight balance voucher" },
+  { id: "make.stops", path: "/make/stops", title: "Stoppages", about: "Machines standing and why", area: "make", module: "floor", icon: "octagon-pause", keywords: "stop downtime loss reason" },
+  { id: "make.breakdowns", path: "/make/breakdowns", title: "Breakdowns", about: "Reported from the floor, taken up and closed", area: "make", module: "floor", icon: "wrench", keywords: "maintenance repair machine" },
+  { id: "make.checks", path: "/make/checks", title: "Quality notes", about: "What the floor saw, with photos", area: "make", module: "floor", icon: "camera", keywords: "quality photo defect qc" },
+  { id: "make.clock", path: "/make/clock", title: "Clock-ins", about: "Who clocked in on the floor, and where", area: "make", module: "floor", icon: "clock", keywords: "attendance punch gate location" },
+  { id: "make.calculator", path: "/make/calculator", title: "Textile calculator", tab: "Calculator", about: "Count, cover, weight, warp and production sums", area: "make", module: "daily", icon: "calculator", keywords: "count gsm cover factor tex denier formula" },
+  { id: "spinning.hub", path: "/spinning", title: "Spinning floor", tab: "Overview", about: "Fibre in process, stages, frames and realisation", area: "spinning", module: "spinning", icon: "spool", keywords: "yarn dashboard" },
+  { id: "spinning.laydown", path: "/spinning/laydown", title: "Laydown planner", tab: "Laydown", about: "Choose bales so the mix stays even", area: "spinning", module: "spinning", icon: "blend", keywords: "bale hvi micronaire mixing cotton" },
+  { id: "spinning.stages", path: "/spinning/stages", title: "Process stages", tab: "Stages", about: "Blowroom to autoconer, shift by shift", area: "spinning", module: "spinning", icon: "workflow", keywords: "card draw comb speed frame production" },
+  { id: "spinning.frames", path: "/spinning/frames", title: "Ring frames", tab: "Frames", about: "Output, grams per spindle and breaks", area: "spinning", module: "spinning", icon: "gauge", keywords: "doff spindle gps end breakage" },
+  { id: "spinning.lots", path: "/spinning/lots", title: "Yarn lots", tab: "Lots", about: "Counts running, packed and tested", area: "spinning", module: "spinning", icon: "layers", keywords: "yarn lot count" },
+  { id: "spinning.packing", path: "/spinning/packing", title: "Cone packing", tab: "Packing", about: "Cones into bags and pallets", area: "spinning", module: "spinning", icon: "package-plus", keywords: "cone bag pallet yarn pack" },
+  { id: "spinning.lab", path: "/spinning/lab", title: "Spinning laboratory", tab: "Lab", about: "Count, strength, evenness and neps", area: "spinning", module: "spinning", icon: "flask-conical", keywords: "uster csp cv test quality" },
+  { id: "spinning.waste", path: "/spinning/waste", title: "Waste and realisation", tab: "Waste", about: "What the fibre became", area: "spinning", module: "spinning", icon: "recycle", keywords: "noil comber realisation yield loss" },
+  { id: "weaving.hub", path: "/weaving", title: "Weaving floor", tab: "Overview", about: "Looms, beams, cloth and faults", area: "weaving", module: "weaving", icon: "grid-3x3", keywords: "loom dashboard" },
+  { id: "weaving.shed", path: "/weaving/shed", title: "Live loom shed", tab: "Loom shed", about: "Every loom as it runs now", area: "weaving", module: "weaving", icon: "activity", keywords: "live loom monitor simulated" },
+  { id: "weaving.warping", path: "/weaving/warping", title: "Warping and sizing", tab: "Warping", about: "Warp sets, size and beams made", area: "weaving", module: "weaving", icon: "layers", keywords: "warp set sizing sectional beam" },
+  { id: "weaving.beams", path: "/weaving/beams", title: "Beams", about: "In store, planned and on looms", area: "weaving", module: "weaving", icon: "disc-3", keywords: "weavers beam stock" },
+  { id: "weaving.looms", path: "/weaving/looms", title: "Loom plan", tab: "Looms", about: "What each loom weaves now and next", area: "weaving", module: "weaving", icon: "calendar-clock", keywords: "loom allocation gaiting plan" },
+  { id: "weaving.picks", path: "/weaving/picks", title: "Picks", about: "Picks, breaks and efficiency by shift", area: "weaving", module: "weaving", icon: "gauge", keywords: "loom shift efficiency warp weft break" },
+  { id: "weaving.doffs", path: "/weaving/doffs", title: "Doffing", about: "Cloth cut from the looms", area: "weaving", module: "weaving", icon: "scissors", keywords: "doff cut roll grey" },
+  { id: "weaving.inspection", path: "/weaving/inspection", title: "Grey inspection", tab: "Inspection", about: "Faults, points and grades", area: "weaving", module: "weaving", icon: "scan-search", keywords: "four point fault grade roll" },
+  { id: "knitting.hub", path: "/knitting", title: "Knitting floor", tab: "Overview", about: "Machines, programmes and yarn", area: "knitting", module: "knitting", icon: "circle-dot-dashed", keywords: "circular knit dashboard" },
+  { id: "knitting.machines", path: "/knitting/machines", title: "Knitting machines", tab: "Machines", about: "Dia, gauge, programme and output", area: "knitting", module: "knitting", icon: "circle-dot-dashed", keywords: "dia gauge feeder needle" },
+  { id: "knitting.programmes", path: "/knitting/programmes", title: "Knit programmes", tab: "Programmes", about: "What to knit, on which machines, by when", area: "knitting", module: "knitting", icon: "clipboard-list", keywords: "programme plan loop length" },
+  { id: "knitting.rolls", path: "/knitting/rolls", title: "Knit rolls", tab: "Rolls", about: "Rolls taken off the machines", area: "knitting", module: "knitting", icon: "disc-3", keywords: "doff roll weight" },
+  { id: "knitting.yarn", path: "/knitting/yarn", title: "Yarn for knitting", tab: "Yarn", about: "Needed, on the floor and wasted", area: "knitting", module: "knitting", icon: "spool", keywords: "yarn consumption issue waste" },
+  { id: "knitting.inspection", path: "/knitting/inspection", title: "Knit inspection", tab: "Inspection", about: "Faults, points and grades", area: "knitting", module: "knitting", icon: "scan-search", keywords: "needle line hole fault grade" },
+  ...FLOOR_SCREENS.map((f): Screen => ({ id: `floor.${f.id}`, path: f.path, title: f.title, about: f.about, area: "make", module: f.module ?? "floor", action: f.action, icon: f.icon, keywords: `floor phone ${f.keywords ?? ""}`, quiet: true })),
   { id: "masters", path: "/masters", title: "All masters", about: "Everything the other screens are built from", area: "masters", module: "masters", icon: "library", keywords: "setup data" },
   ...MASTERS.map((m): Screen => ({ id: `masters.${m.id}`, path: `/masters/${m.id}`, title: m.title, about: m.about, area: "masters", module: "masters", icon: m.icon, keywords: m.group, quiet: true })),
   { id: "approvals", path: "/approvals", title: "Approvals", about: "Documents waiting for a decision", area: "approvals", module: "overview", icon: "stamp", keywords: "approve reject pending" },
   ...SETTINGS.map((s): Screen => ({ id: `settings.${s.slug}`, path: `/settings/${s.slug}`, title: s.title, about: s.about, area: "settings", module: s.slug === "demo" ? "overview" : "settings", icon: s.icon, keywords: s.keywords })),
 ];
 
-export const AREA_TINT: Record<AreaId, Tint> = { overview: "group", orders: "group", supply: "office", stock: "office", make: "group", masters: "office", approvals: "group", settings: "office" };
+export const AREA_TINT: Record<AreaId, Tint> = { overview: "group", orders: "group", supply: "office", stock: "office", make: "group", spinning: "spinning", weaving: "weaving", knitting: "knitting", masters: "office", approvals: "group", settings: "office" };

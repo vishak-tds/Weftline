@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { Boxes, CalendarClock, ClipboardList, Pencil, ShoppingCart, SwatchBook, Truck } from "lucide-react";
+import { Boxes, CalendarClock, ClipboardList, Factory, Pencil, ShoppingCart, SwatchBook, Truck } from "lucide-react";
 import { fmtDay, nDays } from "@/engine/dates";
-import { fmtMoneyShort, fmtPct, fmtQty, ratioBp } from "@/engine/num";
+import { fmtMoneyShort, fmtPct, fmtQty, fmtQu, ratioBp } from "@/engine/num";
 import { fmtCur } from "@/domain/money";
 import { cancelOrder, confirmOrder } from "@/domain/sales/commands";
 import { KIND_NAME, commissionOf, credit, daysLeft, lineValue, matrixOf, orderInr, orderNeeds, orderQty, orderValue, quoteMargin, uomOf } from "@/domain/sales/queries";
 import { orderCover } from "@/domain/inventory/queries";
+import { orderOnFloor } from "@/domain/floor/queries";
 import { poInr } from "@/domain/procurement/queries";
 import { SAMPLE_NAME } from "@/domain/pd/commands";
 import type { SalesOrder } from "@/domain/schema";
@@ -150,6 +151,7 @@ function Order({ o }: { o: SalesOrder }) {
             <div className="min-w-0 space-y-4 md:space-y-5">
               <Goods o={o} />
               <MaterialSummary o={o} onOpen={() => setView("materials")} cover={d.cover} />
+              <OnFloor o={o} />
             </div>
             <div className="space-y-4 md:space-y-5">
               <Card>
@@ -244,6 +246,48 @@ function MaterialSummary({ o, cover, onOpen }: { o: SalesOrder; cover: ReturnTyp
   );
 }
 
+function OnFloor({ o }: { o: SalesOrder }) {
+  const { today } = useMe();
+  const router = useRouter();
+  const f = useQuery((r) => orderOnFloor(r, o.id, today), [o.id, today]);
+  const any = f.sets.made || f.looms.now.length || f.looms.planned || f.looms.woven || f.programmes.length || f.last;
+  if (!any && o.kind === "yarn") return null;
+  return (
+    <Card>
+      <CardHead icon={<Factory />} title="On the floor" sub={f.last ? `Last entry ${f.last.number}, ${fmtDay(f.last.date)}` : undefined} />
+      {!any ? (
+        <Empty title="Nothing made for this order yet">Warp sets, looms and knitting programmes show here once they are planned for it.</Empty>
+      ) : (
+        <div className="space-y-4">
+          <Facts
+            rows={[
+              ...(f.sets.made || f.looms.woven || f.looms.now.length
+                ? ([
+                    ["Warp sets", f.sets.made ? `${f.sets.made}, ${fmtQu(f.sets.metres, "m")} of warp` : "None yet"],
+                    ["Looms weaving it now", f.looms.now.length ? f.looms.now.map((m) => m.code).join(", ") : "None"],
+                    ["Woven so far", fmtQu(f.looms.woven, "m")],
+                    ["Left on the beams", f.looms.now.length ? fmtQu(f.looms.left, "m") : "–"],
+                  ] as [string, string][])
+                : []),
+              ...(f.inspected.qty ? ([["First quality", `${fmtPct(f.inspected.firstBp)} of what was inspected`]] as [string, string][]) : []),
+            ]}
+          />
+          {f.programmes.length > 0 && (
+            <Lines
+              label="Knit programmes for this order"
+              head={["Knit programme", "Done", "Due"]}
+              onRow={(id) => router.push(`/knitting/programmes?id=${id}`)}
+              rows={f.programmes.map((p) => ({
+                key: p.run.id,
+                cells: [p.run.number, `${fmtQu(p.done, "kg")}, ${fmtPct(p.doneBp, 0)}`, `${fmtDay(p.run.dueOn)}${p.late ? ", late" : ""}`],
+              }))}
+            />
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
 function Samples({ o }: { o: SalesOrder }) {
   const router = useRouter();
   const can = useCan();

@@ -13,7 +13,7 @@ export interface StageValue {
   items: number;
 }
 const STAGES: { key: string; name: string; kinds: ItemKind[] }[] = [
-  { key: "cotton", name: "Cotton and fibre", kinds: ["cotton"] },
+  { key: "cotton", name: "Cotton and fibre", kinds: ["cotton", "mixing"] },
   { key: "yarn", name: "Yarn", kinds: ["yarn"] },
   { key: "grey", name: "Grey fabric", kinds: ["grey"] },
   { key: "finished", name: "Finished fabric", kinds: ["finished"] },

@@ -205,8 +205,10 @@ export function LineChart({ series, labels, height = 190, label, fmt, floor, flo
   const clip = useId();
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
   const lo0 = Math.min(...all, floor ?? Infinity);
-  const hi0 = Math.max(...all, floor ?? -Infinity);
-  const span = Math.max(1, hi0 - lo0);
+  const top = Math.max(...all, floor ?? -Infinity);
+  // A flat line still needs some height to sit in.
+  const hi0 = top > lo0 ? top : lo0 + Math.max(1, Math.abs(lo0) * 0.1);
+  const span = hi0 - lo0;
   const lo = lo0 - span * 0.12;
   const hi = hi0 + span * 0.12;
   const pad = { l: 46, r: 8, t: 8, b: 22 };

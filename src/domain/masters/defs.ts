@@ -129,6 +129,23 @@ export const MASTERS: MasterDef[] = [
     ],
   }),
   item({
+    id: "mixing",
+    kind: "mixing",
+    title: "Mixings",
+    singular: "mixing",
+    about: "Fibre blends on the spinning floor, with the limits every laydown has to keep.",
+    icon: "blend",
+    fields: [
+      attr({ key: "staple", label: "Staple length, at least", type: "dec", unit: "mm", list: true }),
+      attr({ key: "micMin", label: "Micronaire, from", type: "dec", list: true }),
+      attr({ key: "micMax", label: "Micronaire, to", type: "dec", list: true }),
+      attr({ key: "strength", label: "Strength, at least", type: "dec", unit: "g/tex" }),
+      attr({ key: "trash", label: "Trash, at most", type: "dec", unit: "%" }),
+      attr({ key: "realisation", label: "Yarn realisation", type: "dec", unit: "%", list: true, hint: "Yarn expected from 100 kg of fibre" }),
+      attr({ key: "blend", label: "Blend", type: "text", wide: true }),
+    ],
+  }),
+  item({
     id: "yarn",
     kind: "yarn",
     title: "Yarns",
@@ -143,6 +160,8 @@ export const MASTERS: MasterDef[] = [
       attr({ key: "tpi", label: "Twist", type: "dec", unit: "TPI" }),
       attr({ key: "csp", label: "CSP target", type: "int" }),
       attr({ key: "use", label: "End use", type: "select", options: opts("Warp", "Weft", "Knitting", "Sewing") }),
+      attr({ key: "mixing", label: "Spun from", type: "codeRef", table: "items", where: kindIs("mixing") }),
+      attr({ key: "making", label: "Making cost", type: "dec", unit: "₹/kg", hint: "Wages, power and normal waste, added to the fibre" }),
     ],
     derived: (v) => {
       const ne = num(v.ne);
@@ -175,6 +194,7 @@ export const MASTERS: MasterDef[] = [
       attr({ key: "weftCrimp", label: "Weft crimp", type: "dec", unit: "%" }),
       attr({ key: "gsmKnit", label: "Knit GSM", type: "int", hint: "Knits only" }),
       attr({ key: "loopMm", label: "Loop length", type: "dec", unit: "mm", hint: "Knits only" }),
+      attr({ key: "making", label: "Making cost", type: "dec", unit: "₹", hint: "Per metre woven or kg knitted, added to the yarn" }),
     ],
     derived: (v) => {
       const s = {
@@ -308,6 +328,15 @@ export const MASTERS: MasterDef[] = [
       attr({ key: "forDept", label: "Department", type: "select", options: deptOptions, required: true, list: true }),
       attr({ key: "critical", label: "Critical", type: "select", options: opts("Yes", "No"), list: true }),
     ],
+  }),
+  item({
+    id: "waste",
+    kind: "waste",
+    title: "Waste",
+    singular: "waste",
+    about: "Waste that is weighed, kept and sold.",
+    icon: "recycle",
+    fields: [attr({ key: "from", label: "Comes from", type: "select", options: deptOptions, required: true, list: true }), attr({ key: "soft", label: "Type", type: "select", options: opts("Soft", "Hard", "Droppings"), list: true })],
   }),
   {
     id: "machines",

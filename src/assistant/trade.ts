@@ -57,6 +57,13 @@ export const TRADE: Intent[] = [
         const cartons = g.pkgs.filter((x) => x.kind === "carton" && x.id !== k.id).length;
         return { text: `${PKG_NAME[k.kind]} ${k.code} holds ${fmtQu(k.qty, r.get("items", k.itemId)?.uom)} of ${r.get("items", k.itemId)?.name}. ${k.status === "open" ? `It is in ${r.get("locations", k.locationId)?.name}.` : `It is ${statusText("pkg", k.status).toLowerCase()}.`}${bales ? ` It comes from ${n(bales, "bale")}.` : ""}${cartons ? ` It is packed in ${n(cartons, "carton")}.` : ""}`, href: hit.href, hrefLabel: "Open the trace" };
       }
+      const m = r.get("machines", hit.id);
+      if (m) {
+        const stop = r.by("stops", "machine", m.id).find((s) => !s.to);
+        const bd = r.by("breakdowns", "machine", m.id).find((b) => b.status !== "closed");
+        const state = bd ? `broken down since ${fmtDayShort(bd.openedAt.slice(0, 10))}, ${bd.status === "open" ? "not taken up yet" : "being repaired"}: ${bd.what}` : stop ? `standing since ${fmtDayShort(stop.from.slice(0, 10))} ${stop.from.slice(11, 16)}, ${r.get("stopReasons", stop.reasonId)?.name.toLowerCase() ?? ""}` : m.status === "maintenance" ? "in maintenance" : "running";
+        return { text: `${m.code}, ${m.name} in ${r.get("units", m.unitId)?.name ?? ""}, is ${state}.`, href: bd ? `/make/breakdowns?id=${bd.id}` : hit.href, hrefLabel: bd ? "Open the breakdown" : "Open the machine" };
+      }
       return { text: `${hit.kind}: ${hit.title}${hit.note ? `, ${hit.note}` : ""}.`, href: hit.href, hrefLabel: "Open it" };
     },
   },

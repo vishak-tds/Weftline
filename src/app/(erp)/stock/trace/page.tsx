@@ -42,7 +42,11 @@ export default function TracePage() {
       const all = r.all("pkgs").filter((k) => k.tenantId === tenant.id);
       const linked = (k: Pkg) => r.by("pkgLinks", "to", k.id).length > 0 || r.by("pkgLinks", "from", k.id).length > 0;
       const pick = (kind: Pkg["kind"]) => all.find((k) => k.kind === kind && linked(k));
-      return { found: code ? findPkg(r, tenant.id, code) : undefined, ideas: [pick("carton"), pick("bundle"), pick("roll"), pick("bag"), pick("bale")].filter((k): k is Pkg => !!k) };
+      // The roll on offer is the newest inspected one woven from beams that lead back to bales, looking at no more than 200.
+      const rolls = all.filter((k) => k.kind === "roll" && linked(k));
+      const woven = rolls.filter((k) => k.attrs.grade !== undefined && r.by("pkgLinks", "to", k.id).some((l) => r.get("pkgs", l.fromId)?.kind === "beam"));
+      const deep = woven.slice(-200).reverse().find((k) => traceGraph(r, k.id).pkgs.some((x) => x.kind === "bale")) ?? rolls[0];
+      return { found: code ? findPkg(r, tenant.id, code) : undefined, ideas: [pick("carton"), pick("bundle"), deep, pick("bag"), pick("bale")].filter((k): k is Pkg => !!k) };
     },
     [code, tenant.id],
   );
@@ -81,13 +85,14 @@ export default function TracePage() {
               <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" aria-hidden />
               <input className="input tnum !pl-10 uppercase" placeholder="Code, such as CN005101" value={text} onChange={(e) => (setText(e.target.value), setMiss(""))} />
             </label>
-            <Button variant="dark" type="submit">
+            {/* Off while the code in the box is the one already traced below. */}
+            <Button variant="dark" type="submit" disabled={!!found && text.trim().toUpperCase() === found.code}>
               <Waypoints size={15} aria-hidden /> Trace
             </Button>
             <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
               Try
               {ideas.map((k) => (
-                <button key={k.id} type="button" onClick={() => go(k.code)} className="tnum h-8 rounded-full border border-line-2 bg-white px-3 text-ink hover:border-mid">
+                <button key={k.id} type="button" aria-current={found?.id === k.id ? "true" : undefined} onClick={() => go(k.code)} className="tnum h-8 rounded-full border border-line-2 bg-white px-3 text-ink hover:border-mid aria-[current=true]:border-ink aria-[current=true]:font-medium">
                   {k.code}
                 </button>
               ))}
