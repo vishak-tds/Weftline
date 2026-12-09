@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import { Dialog as RDialog, Popover as RPopover, Switch as RSwitch } from "radix-ui";
@@ -46,7 +46,7 @@ export function CardHead({ icon, title, sub, action }: { icon?: ReactNode; title
         </h2>
         {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
       </div>
-      {action && <div className="flex flex-none items-center gap-2">{action}</div>}
+      {action && <div className="flex max-w-full min-w-0 flex-none items-center gap-2 [&>*]:max-w-full [&>*]:min-w-0">{action}</div>}
     </div>
   );
 }
@@ -141,8 +141,17 @@ export function Toggle({ checked, onChange, label, disabled }: { checked: boolea
   );
 }
 export function Segmented<V extends string>({ value, onChange, options, label }: { value: V; onChange: (v: V) => void; options: { value: V; label: string }[]; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // On a narrow screen the group scrolls sideways; keep the chosen option in view.
+  useEffect(() => {
+    const s = ref.current;
+    const b = s?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!s || !b || s.scrollWidth <= s.clientWidth) return;
+    if (b.offsetLeft + b.offsetWidth > s.scrollLeft + s.clientWidth) s.scrollLeft = b.offsetLeft + b.offsetWidth - s.clientWidth + 3;
+    else if (b.offsetLeft < s.scrollLeft) s.scrollLeft = b.offsetLeft - 3;
+  }, [value]);
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div ref={ref} className="seg" role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

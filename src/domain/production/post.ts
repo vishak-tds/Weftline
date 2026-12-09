@@ -3,7 +3,7 @@ import type { Day } from "@/engine/dates";
 import type { Dept } from "@/config/modules";
 import { checkPeriod, groupNumber, must, newId, notFuture, requireUnit, rule, type Ctx, type R, type T } from "../core";
 import { checkFree, spendReservation } from "../inventory/commands";
-import { drawPkgs, makePkg, type Draw } from "../inventory/packages";
+import { balanceAt, drawPkgs, makePkg, type Draw } from "../inventory/packages";
 import { freeAt } from "../inventory/queries";
 import { INVENTORY_KEY, postVoucher } from "../ledgers/gl";
 import { OWN, linkPkgs, postStock } from "../ledgers/stock";
@@ -60,6 +60,12 @@ export interface Job {
   lossQty?: Milli;
   /** The weight lost is normal for the process (size and wax washed out), so its value stays in the goods. */
   keepLoss?: boolean;
+  /** Only this much of the loss is normal and keeps its value; the rest is written off. */
+  keepQty?: Milli;
+  /** Goods that belong to a party: they are moved and changed, but carry no value and post nothing to the books. */
+  ownerId?: string;
+  /** Where the making cost is owed. Left out, it is absorbed from our own costs; job work owes it to the job worker. */
+  makingKey?: string;
   split?: Record<string, Milli>;
   note?: string;
 }
@@ -106,6 +112,7 @@ function resolve(tx: T, job: Job): Resolved[] {
     const weight = t.extra ? 0 : (t.kg ?? weighOf(item, t.qty));
     rule(t.extra || item.uom === "kg" || weight > 0, `The weight of ${item.name} is not known. Enter it with the quantity.`, t.field ?? "qty");
     const base = { take: n, itemId: t.itemId, locationId: t.locationId, extra: !!t.extra, field: t.field ?? "qty" };
+    rule(!job.ownerId || t.lotId !== undefined, "Name the lot of a party's goods.", base.field);
     if (t.lotId !== undefined) {
       out.push({ ...base, lotId: t.lotId, qty: t.qty, kg: weight, pkgIds: t.pkgIds });
       return;
@@ -136,6 +143,9 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   notFuture(job.date, ctx);
   checkPeriod(tx, unit.entityId, job.date);
   const orderId = job.orderId ?? "";
+  const ownerId = job.ownerId ?? OWN;
+  const party = ownerId !== OWN;
+  rule(!party || !(job.waste ?? []).some((w) => w.qty > 0), "A party's goods are not turned into our waste. Enter the weight lost.", "waste");
   const id = newId(tx, "prd");
   const number = groupNumber(tx, ctx, `prod.${job.kind}`, job.date);
   const waste = (job.waste ?? []).filter((w) => w.qty > 0);
@@ -149,8 +159,9 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   for (const p of parts) {
     const key = `${p.itemId}|${p.lotId}|${p.locationId}|${p.extra}`;
     const g = groups.get(key) ?? { in: { itemId: p.itemId, lotId: p.lotId, locationId: p.locationId, qty: 0, kg: 0, value: 0, extra: p.extra, draws: [] }, field: p.field };
-    const at = { itemId: p.itemId, lotId: p.lotId, locationId: p.locationId };
-    checkFree(tx, p.itemId, p.lotId, must(tx, "locations", p.locationId), g.in.qty + p.qty, orderId, p.field);
+    const at = { itemId: p.itemId, lotId: p.lotId, locationId: p.locationId, ownerId };
+    if (party) rule(balanceAt(tx, at) >= g.in.qty + p.qty, `Not enough of the party's ${must(tx, "items", p.itemId).name} in ${must(tx, "locations", p.locationId).name}.`, p.field);
+    else checkFree(tx, p.itemId, p.lotId, must(tx, "locations", p.locationId), g.in.qty + p.qty, orderId, p.field);
     const draws = drawPkgs(tx, ctx, at, p.qty, { pkgIds: p.pkgIds });
     const had = drawsOf.get(p.take) ?? { draws: [], loose: 0 };
     const drawn = draws.reduce((a, d) => a + d.qty, 0);
@@ -162,8 +173,8 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   }
   const inputs: ProdIn[] = [...groups.values()].map(({ in: x }) => {
     const at = { itemId: x.itemId, lotId: x.lotId, locationId: x.locationId };
-    const value = -postStock(tx, ctx, { ...at, date: job.date, qty: -x.qty, docType: "production", docId: id, reason });
-    if (orderId) spendReservation(tx, orderId, at, x.qty);
+    const value = -postStock(tx, ctx, { ...at, ownerId, date: job.date, qty: -x.qty, docType: "production", docId: id, reason });
+    if (orderId && !party) spendReservation(tx, orderId, at, x.qty);
     // The weight is kept only where it differs from the quantity.
     const { kg, ...rest } = x;
     return x.extra || must(tx, "items", x.itemId).uom === "kg" ? { ...rest, value } : { ...rest, kg, value };
@@ -177,7 +188,8 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   rule(kgIn === kgOut + kgWaste + lossQty, `The weights do not agree: ${kgIn / 1000} kg went in, ${(kgOut + kgWaste + lossQty) / 1000} kg is accounted for.`);
   const worth = main.reduce((a, x) => a + x.value, 0);
   const extras = inputs.reduce((a, x) => (x.extra ? a + x.value : a), 0);
-  const material = kgIn > 0 ? mulDiv(worth, kgOut + (job.keepLoss ? lossQty : 0), kgIn) : 0;
+  const kept = job.keepLoss ? lossQty : Math.min(lossQty, job.keepQty ?? 0);
+  const material = kgIn > 0 ? mulDiv(worth, kgOut + kept, kgIn) : 0;
   const byKg = job.makes.map((m) => m.kg);
   // Goods that say what they used carry the cost of exactly that yarn; the rest share by weight.
   const takeWorth = job.takes.map((_, n) =>
@@ -196,11 +208,11 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   const outputs: ProdOut[] = job.makes.map((m, n) => {
     const item = must(tx, "items", m.itemId);
     // Warping and sizing give the same yarn back, so its making cost is not added again.
-    const add = m.rate !== undefined ? amount(m.qty, m.rate) : main.some((x) => x.itemId === m.itemId) ? 0 : amount(m.qty, makingRate(item));
+    const add = party ? 0 : m.rate !== undefined ? amount(m.qty, m.rate) : main.some((x) => x.itemId === m.itemId) ? 0 : amount(m.qty, makingRate(item));
     making += add;
-    const value = matShare[n]! + extraShare[n]! + add;
-    const at = { itemId: m.itemId, lotId: m.lotId, locationId: m.locationId };
-    postStock(tx, ctx, { ...at, date: job.date, qty: m.qty, value, docType: "production", docId: id, reason });
+    const value = party ? 0 : matShare[n]! + extraShare[n]! + add;
+    const at = { itemId: m.itemId, lotId: m.lotId, locationId: m.locationId, ownerId };
+    postStock(tx, ctx, { ...at, date: job.date, qty: m.qty, value: party ? undefined : value, docType: "production", docId: id, reason });
     const labelled = m.pieces.reduce((a, p) => a + p.qty, 0);
     rule(labelled <= m.qty, "The packages hold more than was made.");
     const pieces = m.pieces.map((p) => {
@@ -208,7 +220,7 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
       tx.update("pkgs", k.id, { madeIn: id });
       return { pkgId: k.id, qty: p.qty, machineId: p.machineId ?? "", runId: p.runId ?? "" };
     });
-    return { ...at, qty: m.qty, kg: m.kg, value, pieces };
+    return { itemId: m.itemId, lotId: m.lotId, locationId: m.locationId, qty: m.qty, kg: m.kg, value, pieces };
   });
   link(tx, ctx, job, outputs, drawsOf);
 
@@ -231,7 +243,7 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   for (const x of outputs) post(INVENTORY_KEY[must(tx, "items", x.itemId).kind], x.value);
   for (const x of wasteOut) post("inv.waste", x.value);
   post("exp.loss", wasteLeft);
-  post("exp.absorbed", -making);
+  post(job.makingKey ?? "exp.absorbed", -making);
   const voucherId = book(tx, ctx, net, { entityId: unit.entityId, unitId: unit.id, date: job.date, narration: reason, refId: id });
 
   return tx.insert("productions", {
@@ -252,6 +264,7 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
     lossQty,
     lossValue: wasteLeft,
     making,
+    ...(party ? { ownerId } : {}),
     ...(job.split ? { split: job.split } : {}),
     voucherId,
     status: "posted",
@@ -333,7 +346,7 @@ export function reverseProduction(tx: T, ctx: Ctx, id: string, reason: string): 
   return tx.update("productions", p.id, { status: "reversed", note: p.note ? `${p.note}\n${why}` : why });
 }
 
-export const KIND_NAME: Record<ProdKind, string> = { laydown: "Laydown", cone: "Cone packing", spinwaste: "Spinning waste", warp: "Warping", size: "Sizing", weave: "Cloth doff", fell: "Beam finished", knit: "Knit rolls", dye: "Dyed and finished", cut: "Cutting", pack: "Packing" };
+export const KIND_NAME: Record<ProdKind, string> = { laydown: "Laydown", cone: "Cone packing", spinwaste: "Spinning waste", warp: "Warping", size: "Sizing", weave: "Cloth doff", fell: "Beam finished", knit: "Knit rolls", dye: "Dyed and finished", cut: "Cutting", jobwork: "Job work", pack: "Packing" };
 /** Goods taken out of stock, weight only. */
 export const kgIn = (p: Production): Milli => p.inputs.reduce((a, x) => (x.extra ? a : a + (x.kg ?? x.qty)), 0);
 export const kgOut = (p: Production): Milli => p.outputs.reduce((a, x) => a + x.kg, 0);

@@ -6,6 +6,8 @@ import { HUB_IDS, hubIcon, hubName, type HubId } from "@/config/screens";
 import { fmtPct } from "@/engine/num";
 import { groupSummary } from "@/domain/overview";
 import { productionAlerts } from "@/domain/daily";
+import { planAlerts } from "@/domain/planning/alerts";
+import { can } from "@/domain/core";
 import { floorAlerts } from "@/domain/floor/queries";
 import { AssistantPanel } from "@/ui/assistant";
 import { Chip, Page, type Tab } from "@/ui/page";
@@ -28,7 +30,7 @@ export default function HubPage() {
     (r) => {
       const all = groupSummary(r, today, 1);
       const rank = { bad: 0, warn: 1, info: 2 };
-      const alerts = [...floorAlerts(r, tenant.id, today, now), ...productionAlerts(r, today)].sort((a, b) => rank[a.tone] - rank[b.tone]);
+      const alerts = [...floorAlerts(r, tenant.id, today, now), ...productionAlerts(r, today), ...planAlerts(r, tenant.id, today, { planning: can(r, user.id, "planning", "view"), jobwork: can(r, user.id, "jobwork", "view") })].sort((a, b) => rank[a.tone] - rank[b.tone]);
       const met = all.filter((x) => x.targetBp >= 10_000).length;
       const tabs = HUB_IDS.map((h): Tab => {
         const d = all.find((x) => x.dept === h);
@@ -36,7 +38,7 @@ export default function HubPage() {
       });
       return { tabs, met, total: all.length, alerts };
     },
-    [today, now, tenant.id],
+    [today, now, tenant.id, user.id],
   );
   if (!(HUB_IDS as readonly string[]).includes(id)) notFound();
   const hub = id as HubId;

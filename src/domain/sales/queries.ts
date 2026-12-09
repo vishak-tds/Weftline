@@ -1,9 +1,9 @@
 import { addDays, diffDays, type Day } from "@/engine/dates";
-import { milli, mulDiv, ratioBp, type BasisPoints, type Milli, type Paise } from "@/engine/num";
+import { mulDiv, ratioBp, type BasisPoints, type Milli, type Paise } from "@/engine/num";
 import { must, type R } from "../core";
 import { lineAmount, toInr } from "../money";
 import { accountByKey } from "../ledgers/gl";
-import * as calc from "../textile/calc";
+import { issuedPack, nextLevel, type Need } from "../textile/bom";
 import type { Entity, Item, MatrixCell, Minor, OrderLine, Quote, QuoteLine, SaleKind, SalesOrder, Shade, Unit } from "../schema";
 
 export const KIND_NAME: Record<SaleKind, string> = { yarn: "Yarn", grey: "Grey fabric", finished: "Finished fabric", garment: "Garments" };
@@ -98,54 +98,22 @@ export function credit(r: R, partyId: string, opts: { exceptOrder?: string; owed
 }
 
 /* ---------- what an order needs ---------- */
-export interface Need {
-  itemId: string;
-  qty: Milli;
-  why: string;
-}
-/** Extra to buy or make. A planning assumption until costing sets measured norms. */
-const EXTRA_BP = { processing: 300, weaving: 400, knitting: 200 };
-const plus = (q: Milli, bp: BasisPoints): Milli => mulDiv(q, 10_000 + bp, 10_000);
+export type { Need };
+export { issuedPack };
 
 /** The next level down only: cloth for a garment, grey for cloth, yarn for grey. */
 export function orderNeeds(r: R, o: SalesOrder): Need[] {
-  const byCode = (code: unknown): Item | undefined => r.all("items").find((i) => i.tenantId === o.tenantId && i.code === code);
-  const yarn = (ne: number, use: string) => r.by("items", "kind", "yarn").find((y) => y.tenantId === o.tenantId && y.active && Number(y.attrs.ne) === ne && y.attrs.use === use);
   const out = new Map<string, Need>();
-  const add = (itemId: string | undefined, qty: Milli, why: string) => {
-    if (!itemId || qty <= 0) return;
-    const n = out.get(itemId);
-    out.set(itemId, { itemId, why, qty: (n?.qty ?? 0) + qty });
-  };
   for (const l of o.lines) {
     const item = r.get("items", l.itemId);
-    const qty = lineQty(l);
     if (!item) continue;
-    if (item.kind === "garment") {
-      const pack = issuedPack(r, item.id);
-      if (pack) for (const b of pack.bom) add(b.itemId, plus(lineAmount(qty, b.perPc), b.wastageBp), `Tech pack, version ${pack.version}`);
-      else add(byCode(item.attrs.fabricCode)?.id, lineAmount(qty, milli(Number(item.attrs.consumption ?? 0))), "Style consumption");
-    } else if (item.kind === "finished") {
-      add(byCode(item.attrs.greyCode)?.id, plus(qty, EXTRA_BP.processing), "Order plus 3% process loss");
-    } else if (item.kind === "grey") {
-      const n = (k: string) => Number(item.attrs[k] ?? 0);
-      if (n("epi") > 0) {
-        const s = { warpNe: n("warpNe"), weftNe: n("weftNe"), epi: n("epi"), ppi: n("ppi"), widthIn: n("widthIn"), warpCrimp: n("warpCrimp"), weftCrimp: n("weftCrimp") };
-        add(yarn(s.warpNe, "Warp")?.id, plus(Math.round((qty * calc.warpGramsPerMetre(s)) / 1000), EXTRA_BP.weaving), "Warp weight plus 4% waste");
-        add(yarn(s.weftNe, "Weft")?.id, plus(Math.round((qty * calc.weftGramsPerMetre(s)) / 1000), EXTRA_BP.weaving), "Weft weight plus 4% waste");
-      } else {
-        add(yarn(n("weftNe"), "Knitting")?.id, plus(qty, EXTRA_BP.knitting), "Order weight plus 2% waste");
-      }
+    for (const n of nextLevel(r, o.tenantId, item, lineQty(l))) {
+      const had = out.get(n.itemId);
+      out.set(n.itemId, { itemId: n.itemId, why: n.why, qty: (had?.qty ?? 0) + n.qty });
     }
   }
   return [...out.values()];
 }
-/** The latest tech pack released for a style. */
-export const issuedPack = (r: R, itemId: string) =>
-  r
-    .by("techPacks", "item", itemId)
-    .filter((t) => t.status === "issued")
-    .sort((a, b) => b.version - a.version)[0];
 
 /* ---------- lists and dashboard ---------- */
 export const daysLeft = (o: Pick<SalesOrder, "shipDate">, today: Day): number => diffDays(o.shipDate, today);

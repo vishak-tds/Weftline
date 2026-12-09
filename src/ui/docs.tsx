@@ -38,6 +38,10 @@ export function docRef(r: R, type: string, id: string): DocRef {
       return { label: r.get("procBatches", id)?.number ?? "", href: `/processing/batches?id=${id}` };
     case "hold":
       return { label: r.get("holds", id)?.number ?? "", href: `/quality/holds?id=${id}` };
+    case "jobwork":
+      return { label: r.get("jobMoves", id)?.number ?? "", href: `/jobwork/challans?id=${id}` };
+    case "jobbill":
+      return { label: r.get("jobBills", id)?.number ?? "", href: `/jobwork/bills?id=${id}` };
     case "opening":
       return { label: "Opening stock", href: "" };
     case "daily":

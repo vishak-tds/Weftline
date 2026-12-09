@@ -49,6 +49,8 @@ export interface Location extends Master {
   unitId: string;
   kind: "store" | "wip" | "qc" | "transit" | "party";
   use: LocationUse | "";
+  /** For a place at a job worker's premises: whose. */
+  partyId?: string;
 }
 
 /* ---------- people and access ---------- */
@@ -749,7 +751,7 @@ export interface GatePass extends Row {
 }
 
 /* ---------- production ---------- */
-export const PROD_KINDS = ["laydown", "cone", "spinwaste", "warp", "size", "weave", "fell", "knit", "dye", "cut", "pack"] as const;
+export const PROD_KINDS = ["laydown", "cone", "spinwaste", "warp", "size", "weave", "fell", "knit", "dye", "cut", "pack", "jobwork"] as const;
 export type ProdKind = (typeof PROD_KINDS)[number];
 export interface ProdIn {
   itemId: string;
@@ -1272,6 +1274,139 @@ export interface Complaint extends Row {
   by: string;
 }
 
+/* ---------- planning and time-and-action ---------- */
+/** What a time-and-action task waits for. Tasks with an event are ticked off by the records themselves. */
+export const TNA_EVENTS = ["confirm", "labdip", "techpack", "pp", "yarn", "grey", "fabric", "cut", "sewing", "aql", "packed", "ship"] as const;
+export type TnaEvent = (typeof TNA_EVENTS)[number];
+export interface TnaTemplate extends Master {
+  kind: SaleKind;
+  /** Usual days from confirming to shipping, for orders with little time. */
+  leadDays: number;
+  /** Offset is days from the ship date: -30 is a month before. */
+  tasks: { id: string; name: string; role: string; offset: number; event: TnaEvent | ""; critical: boolean }[];
+  /** Production stages, as offsets from the ship date. */
+  stages: { dept: Dept; from: number; to: number }[];
+}
+export interface PlanTask {
+  id: string;
+  name: string;
+  role: string;
+  event: TnaEvent | "";
+  critical: boolean;
+  /** The date it is planned for now, and the date first planned. */
+  planned: Day;
+  original: Day;
+  /** Done by hand; done by an event is worked out from the records. */
+  done: Day;
+  doneBy: string;
+  note: string;
+}
+export interface PlanStage {
+  dept: Dept;
+  itemId: string;
+  qty: Milli;
+  start: Day;
+  end: Day;
+  originalStart: Day;
+  originalEnd: Day;
+}
+export interface OrderPlan extends Row {
+  orderId: string;
+  templateId: string;
+  tasks: PlanTask[];
+  stages: PlanStage[];
+  replans: { date: Day; at: string; by: string; reason: string; was: Day; now: Day }[];
+  status: "active" | "done" | "cancelled";
+  by: string;
+}
+
+/* ---------- job work ---------- */
+export interface JobOrder extends Row {
+  number: string;
+  date: Day;
+  /** Out: our goods go to a job worker. In: a party's goods come to us. */
+  way: "out" | "in";
+  unitId: string;
+  partyId: string;
+  process: string;
+  sendItemId: string;
+  getItemId: string;
+  /** What goes out (or comes in), in the sent item's unit. */
+  qty: Milli;
+  /** Charge per unit of the item made, in paise. */
+  rate: Paise;
+  /** Loss allowed on weight, in basis points. More is a shortage the job worker pays for. */
+  lossBp: BasisPoints;
+  dueOn: Day;
+  orderId: string;
+  partyRef: string;
+  status: "open" | "closed" | "cancelled";
+  note: string;
+  by: string;
+}
+export interface JobMove extends Row {
+  number: string;
+  date: Day;
+  jobId: string;
+  /** send: our goods out on a challan; receive: back from the job worker; take: a party's goods in; work: done on them; return: back to the party. */
+  kind: "send" | "receive" | "take" | "work" | "return";
+  itemId: string;
+  lotId: string;
+  qty: Milli;
+  kg: Milli;
+  pkgIds: string[];
+  /** Value of our goods moved; nothing for a party's. */
+  value: Paise;
+  /** On a receipt: weight lost within the allowance, the shortage beyond it, and what the shortage is worth. */
+  lossKg: Milli;
+  shortKg: Milli;
+  shortValue: Paise;
+  productionId: string;
+  vehicle: string;
+  partyRef: string;
+  billId: string;
+  note: string;
+  by: string;
+}
+export interface JobBill extends Row {
+  number: string;
+  date: Day;
+  jobId: string;
+  /** In: the job worker's bill to us. Out: our bill to the party. */
+  way: "in" | "out";
+  moveIds: string[];
+  qty: Milli;
+  rate: Paise;
+  charges: Paise;
+  recovery: Paise;
+  net: Paise;
+  partyRef: string;
+  voucherId: string;
+  by: string;
+}
+
+/* ---------- costing ---------- */
+export const COST_KINDS = ["yarn", "fabric", "knit", "garment"] as const;
+export type CostKind = (typeof COST_KINDS)[number];
+export interface CostSheet extends Row {
+  number: string;
+  date: Day;
+  kind: CostKind;
+  itemId: string;
+  orderId: string;
+  version: number;
+  /** What the calculator was given, each a whole number in its own unit. */
+  inputs: Record<string, number>;
+  /** The cost of one unit, line by line, in paise. */
+  lines: { key: string; label: string; basis: string; amount: Paise }[];
+  cost: Paise;
+  /** Selling price of one unit in rupees, from the order or the quote; nothing if not yet priced. */
+  price: Paise;
+  status: "draft" | "approved" | "retired";
+  note: string;
+  by: string;
+}
+
 /* ---------- floor ---------- */
 export interface Stop extends Row {
   date: Day;
@@ -1425,6 +1560,12 @@ export type Schema = {
   holds: Hold;
   certs: Certificate;
   complaints: Complaint;
+  tnaTemplates: TnaTemplate;
+  orderPlans: OrderPlan;
+  jobOrders: JobOrder;
+  jobMoves: JobMove;
+  jobBills: JobBill;
+  costSheets: CostSheet;
 };
 export type TableName = keyof Schema & string;
 
@@ -1514,4 +1655,10 @@ export const TABLES: TableDefs<Schema> = {
   holds: { indexes: { status: (r) => r.status } },
   certs: {},
   complaints: { indexes: { status: (r) => r.status, order: (r) => r.orderId || undefined, party: (r) => r.partyId } },
+  tnaTemplates: {},
+  orderPlans: { indexes: { order: (r) => r.orderId, status: (r) => r.status } },
+  jobOrders: { indexes: { status: (r) => r.status, party: (r) => r.partyId, way: (r) => r.way } },
+  jobMoves: { indexes: { job: (r) => r.jobId } },
+  jobBills: { indexes: { job: (r) => r.jobId } },
+  costSheets: { indexes: { item: (r) => r.itemId, order: (r) => r.orderId || undefined } },
 };

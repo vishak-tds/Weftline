@@ -42,6 +42,12 @@ const MAP = {
   complaint: { open: ["bad", "Open"], investigating: ["warn", "Looking into it"], answered: ["info", "Answered"], closed: ["good", "Closed"] },
   cert: { valid: ["good", "Valid"], soon: ["warn", "Ends soon"], ended: ["bad", "Ended"] },
   severity: { minor: ["plain", "Minor"], major: ["warn", "Major"], critical: ["bad", "Critical"] },
+  plan: { late: ["bad", "Late"], risk: ["warn", "At risk"], ok: ["good", "On plan"], done: ["plain", "Done"] },
+  task: { done: ["good", "Done"], doneLate: ["warn", "Done late"], late: ["bad", "Late"], due: ["info", "Due within a week"], open: ["plain", "Coming"] },
+  stage: { done: ["good", "Done"], running: ["info", "Running"], late: ["bad", "Behind"], waiting: ["plain", "Not started"] },
+  job: { waiting: ["plain", "Nothing moved yet"], out: ["info", "Goods at the other side"], back: ["warn", "Back, not billed"], billed: ["good", "Billed"], closed: ["plain", "Closed"], cancelled: ["bad", "Cancelled"] },
+  costsheet: { draft: ["warn", "Draft"], approved: ["good", "Approved"], retired: ["plain", "Retired"] },
+  shortage: { late: ["bad", "Late"], soon: ["warn", "Order now"], ok: ["good", "In time"] },
 } as const satisfies Record<string, Record<string, readonly [Tone, string]>>;
 
 export type StatusOf = keyof typeof MAP;

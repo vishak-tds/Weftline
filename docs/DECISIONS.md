@@ -64,3 +64,14 @@
 | M4 | Effluent limits are from a parliamentary answer and a news report, shown as not verified | The gazette notification itself could not be read; a state board's consent may be tighter |
 | M4 | Charts with marks that take focus are a labelled group, each mark a labelled image | A chart marked as one picture cannot hold parts a keyboard user can reach |
 | M4 | The seed finishes each day by events that check what has already happened, so a day can be finished twice with no change | "Advance a day" and the seed share the code; running it again must not post twice |
+| M5 | The bill of materials is worked out from the masters and tech packs each time, not stored | One place for each figure; a change to the weave or the tech pack shows at once in planning and costing |
+| M5 | Capacity is the targets on the daily reports, not machine counts | The targets are what each floor already plans to; they move when the floor changes |
+| M5 | Load counts only what the material plan says is left to make | Otherwise goods in stock would fill the capacity chart and the two screens would disagree |
+| M5 | Material an order can take from stock when it is planned is ticked as covered | A date for yarn already in the store would only ever show late |
+| M5 | A delay can be passed down the plan with one switch, and the first plan stays beside the new one | Planners need to see how far an order has slipped from what was promised |
+| M5 | Job work charges go to "goods received, bill awaited" when the goods come back, and the job worker's bill clears it | The cloth carries its full cost the day it arrives; the bill can come later, as with a purchase |
+| M5 | Loss beyond the job worker's allowance is valued at our cost and taken off their bill | That is the usual term in job work contracts; the allowance is set on each job order |
+| M5 | What a job order still has out is counted from its own challans, not from lot balances at the job worker | Two orders can draw on the same lot |
+| M5 | Order profit sets floor cost against the plan's floor cost, and adds overheads, finance and commission at the plan's rate | The floor does not book office costs; comparing like with like keeps the margin honest until the books arrive in milestone 6 |
+| M5 | The seeded order prices give garment margins of 40 to 50% on floor cost | Known: prices were set in milestone 2 before costing existed. Can be rebalanced if the owner wants more usual figures |
+| M5 | Counted goods come out of stock whole in the material plan | A part-used cone of thread does not cover a new one |

@@ -7,6 +7,8 @@ import { hash, rng } from "./random";
 import { floorDay } from "./floor";
 import { finishDay } from "./finish";
 import { supplyDay } from "./supply";
+import { planDay } from "./plan";
+import { jobDay } from "./jobwork";
 
 export { rng };
 
@@ -125,7 +127,9 @@ export function advanceDay(db: AppDb): { from: Day; to: Day; posted: number } {
   const posted = runDay(db, today, { today: next });
   floorDay(db, today, { auto: false });
   finishDay(db, today, { auto: false });
+  jobDay(db, today, { auto: false });
   supplyDay(db, next, { auto: false });
+  planDay(db, next);
   db.tx((tx) => {
     tx.put("settings", { id: "demo.today", value: next });
     tx.put("settings", { id: "demo.now", value: `${next}T10:34` });

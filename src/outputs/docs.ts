@@ -372,3 +372,41 @@ export function weaveDoc(r: R, id: string): PdfDoc {
     footer: FOOT,
   };
 }
+
+/** A job work challan: goods sent to or received from a job worker, or a party's goods taken in or returned. */
+export function jobChallanDoc(r: R, id: string): PdfDoc {
+  const m = must(r, "jobMoves", id);
+  const j = must(r, "jobOrders", m.jobId);
+  const p = must(r, "parties", j.partyId);
+  const u = must(r, "units", j.unitId);
+  const item = must(r, "items", m.itemId);
+  const lot = r.get("lots", m.lotId)?.code ?? "";
+  const title = { send: "Delivery challan for job work", receive: "Goods received back from job work", take: "Party goods received for job work", work: "Job work done", return: "Delivery challan, job work goods returned" }[m.kind];
+  const ours = j.way === "out";
+  return {
+    file: `Job work challan ${m.number.replaceAll("/", "-")}`,
+    title,
+    number: m.number,
+    from: company(must(r, "entities", u.entityId), u),
+    parties: [{ label: m.kind === "send" || m.kind === "return" ? "To" : "From", name: p.name, lines: partyLines(p) }],
+    meta: [
+      ["Date", fmtDay(m.date)],
+      ["Job order", j.number],
+      ["Process", j.process],
+      ["Vehicle", m.vehicle || "–"],
+      ...(m.partyRef ? ([["Their challan", m.partyRef]] as [string, string][]) : []),
+    ],
+    sections: [
+      { kind: "table", head: ["#", "Goods", "Lot", "Quantity", "Weight", ours ? "Value" : "Owner"], right: [3, 4, 5], widths: { 0: 9 }, rows: [["1", itemName(r, item.id), lot, qty(m.qty, item.uom), `${fmtQty(m.kg, 2)} kg`, ours ? fmtMoney(m.value) : p.name]] },
+      {
+        kind: "text",
+        lines: [
+          ours ? "The goods remain the property of the sender and are sent for job work only." : "The goods are the property of the party named above and are held for job work only.",
+          "Simulated document: no e-way bill was made and nothing was filed.",
+        ],
+      },
+    ],
+    sign: ["Issued by", "Received by"],
+    footer: FOOT,
+  };
+}

@@ -16,6 +16,8 @@ import { seedCotton, seedCounts, seedOrderBuying, seedPackages } from "./stock";
 import { floorDay, floorMorning } from "./floor";
 import { finishDay, finishMorning } from "./finish";
 import { supplyDay } from "./supply";
+import { planDay, seedTemplates } from "./plan";
+import { jobDay } from "./jobwork";
 
 export const ctxFor = (userId: string, day: string, time = "10:00"): Ctx => ({ tenantId: TENANT, userId, today: day, now: `${day}T${time}` });
 
@@ -177,17 +179,22 @@ export function buildWorld(opts: { floor?: boolean } = {}): AppDb {
   seedCotton(kit);
   seedOrderBuying(kit, orders);
   seedCounts(kit);
+  seedTemplates(db, GO_LIVE);
 
   // 121 days of production. Yesterday's last knitting shift has not been reported yet.
   const yesterday = addDays(TODAY, -1);
   for (const day of rangeDays(addDays(GO_LIVE, 2), yesterday)) {
     for (const f of events.get(day) ?? []) f(day);
+    planDay(db, day);
+    jobDay(db, day, { auto: true });
     if (day >= addDays(GO_LIVE, 3)) runDay(db, day, { today: TODAY, skip: day === yesterday ? (dept, shift) => dept === "knitting" && shift === "C" : undefined });
     if (floor) floorDay(db, day, { auto: true, unreported: day === yesterday ? "C" : undefined });
     if (floor) finishDay(db, day, { auto: true });
     supplyDay(db, day, { auto: true });
   }
   for (const f of events.get(TODAY) ?? []) f(TODAY);
+  planDay(db, TODAY);
+  jobDay(db, TODAY, { auto: true, upTo: "10:30" });
   if (floor) floorMorning(db, TODAY);
   if (floor) finishMorning(db, TODAY);
 

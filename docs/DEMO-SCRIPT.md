@@ -48,3 +48,17 @@
 9. **Imran Sheikh**: Holds, new hold on finished cloth kept for an order. "Kept for orders" shows the claim taken off; release it and the claim goes back. NCR/26-27/0003 (puckering on line 9) waits to be checked by someone other than its owner. Final inspection FI/26-27/0001 failed on 30 Nov; the lot was sorted and passed the next day.
 10. Ask the assistant "Which batches are waiting on the shade?", "How are the sewing lines doing today?" and "What is on quality hold?".
 11. Account menu, **Advance a day**: batches move on, the lines log their hours, cartons are packed.
+
+# Demo script: milestone 5 (about 12 minutes)
+
+1. **Farah Qureshi** (merchandising): Planning overview. Orders behind plan, key dates missed, goods still to buy, the fullest department this week, and the latest changes to plans.
+2. Time and action: open SO/26-27/00003. Its fabric date moved on 1 Dec, then packing and the processing stage, each with a reason; the plan still ships on time. Open SO/26-27/00009: the rotary printer delay was passed down the plan, so it now ends 7 days after its ship date and shows Late.
+3. On SO/26-27/00022 move "Lab dip approved" five days with "Move the tasks after it": every later task moves, the first plan stays beside it, and the ship-date warning shows if it runs past.
+4. Capacity plan: garments load rising to about 83% in mid-January against the reports' targets; switch to processing. The Gantt shows each order's stages, with the first plan dashed. Move a stage with a reason.
+5. Material plan: what open orders need, netted against what they hold, free stock and goods on order. Open a label or thread to buy, see the orders it is for, and raise an indent from it. "One order, all the way down" shows a shirt order to cotton.
+6. **Lakshmi Venkat** (weaving): Job work. JWO/26-27/0001, fine poplin woven at Padmasali: yarn sent 14 Oct, cloth back on 2 and 18 Nov, 8.14 kg short beyond the 3% allowance, recovered on the bill, closed. JWO/26-27/0003 still has 660 kg out, 342 days left of the year. Open a challan and its PDF, marked simulated.
+7. **Joseph Mathew** (knitting): JWO/26-27/0002, Sunbleach's yarn knitted here: their 1,000 kg still in the store under their name, with no value. Record work on it and return the rolls.
+8. **Karthik Balan** (finance): Stock with others, then ITC-04 for October to March: table 4 from our challans, table 5A tied to the challan each lot went out on. Excel download, marked simulated.
+9. Costing, Order profit: planned against current margin for every order under way. Open SO/26-27/00013: the cost adds up both ways and every rupee of making, the job worker's weaving included, is on the vouchers. SO/26-27/00009 is 2 points below plan on material.
+10. Cost sheets: open a garment sheet, make a new version with dearer fabric, approve it; the old one is retired. Variance: over and under plan by order. Stock valuation: stock equals the books to the paisa, parties' goods listed apart.
+11. Ask the assistant "Which orders are behind plan?", "What is out with job workers?" and "Which orders are losing margin?".

@@ -2,13 +2,15 @@ import { BUILT_MILESTONE, MODULES, type ModuleId } from "../src/config/modules";
 import { SCREENS } from "../src/config/screens";
 import { buildWorld } from "../src/seed/world";
 import type { AppDb } from "../src/domain/core";
+import { materialPlan } from "../src/domain/planning/mrp";
+import { TENANT, TODAY } from "../src/seed/setup";
 
 export const world: AppDb = buildWorld();
 const built = new Set<string>(MODULES.filter((m) => m.milestone <= BUILT_MILESTONE).map((m) => m.id));
 export const screens = SCREENS.filter((s) => built.has(s.module));
 
 /** Someone whose role may do the work of each module. The administrator may only look at these. */
-const MAKER: Record<string, string> = { sales: "user_merch", pd: "user_merch", procurement: "user_purchase", inventory: "user_stores", spinning: "user_spin", weaving: "user_weave", knitting: "user_knit", floor: "user_floor_wvg", processing: "user_process", garments: "user_garment", quality: "user_quality" };
+const MAKER: Record<string, string> = { planning: "user_merch", jobwork: "user_weave", costing: "user_cfo", sales: "user_merch", pd: "user_merch", procurement: "user_purchase", inventory: "user_stores", spinning: "user_spin", weaving: "user_weave", knitting: "user_knit", floor: "user_floor_wvg", processing: "user_process", garments: "user_garment", quality: "user_quality" };
 export const maker = (module: string): string => MAKER[module] ?? "user_admin";
 
 const id = <T extends { id: string }>(rows: T[], what: string, test: (x: T) => boolean): string => {
@@ -37,6 +39,15 @@ const batch = (what: string, test: (x: (typeof batches)[number]) => boolean) => 
 const toInspect = id(world.all("pkgs"), "finished roll waiting for inspection", (k) => k.kind === "roll" && k.status === "open" && k.locationId === "loc_prc_qc" && k.attrs.grade === undefined);
 const ncrs = world.all("ncrs");
 const sky = world.all("pkgs").find((k) => k.kind === "carton" && k.attrs.shade === "SH-301")!;
+const orderNo = (number: string) => id(so, `order ${number}`, (o) => o.number === number);
+const plans = world.all("orderPlans");
+const replanned = id(plans, "replanned order", (p) => p.orderId === orderNo("SO/26-27/00003"));
+const late = id(plans, "order replanned past its ship date", (p) => p.orderId === orderNo("SO/26-27/00009"));
+const toBuyItem = materialPlan(world, TENANT, TODAY).find((m) => m.toBuy > 0)?.item.id ?? "";
+const jobs = world.all("jobOrders");
+const job = (number: string) => id(jobs, `job order ${number}`, (j) => j.number === number);
+const moves = world.all("jobMoves");
+const sheets = world.all("costSheets");
 
 export interface Detail {
   path: string;
@@ -173,4 +184,31 @@ export const details: Detail[] = [
   { path: "/floor/production", module: "floor", user: "user_floor_spn" },
   { path: "/floor/production", module: "floor", user: "user_floor_knt" },
   { path: "/floor", module: "floor", user: "user_floor_knt" },
+  // Planning
+  { path: `/planning/tna?id=${replanned}`, module: "planning" },
+  { path: `/planning/tna?id=${late}`, module: "planning" },
+  { path: "/planning/tna?new=1", module: "planning" },
+  { path: `/planning/capacity?dept=processing&order=${orderNo("SO/26-27/00003")}`, module: "planning" },
+  { path: "/planning/capacity?dept=garments", module: "planning" },
+  { path: `/planning/materials?id=${toBuyItem}`, module: "planning" },
+  { path: "/planning/materials?show=buy", module: "planning" },
+  { path: `/planning/templates?id=${id(world.all("tnaTemplates"), "template", (t) => t.active)}`, module: "planning" },
+  { path: "/planning/templates?id=new", module: "planning" },
+  // Job work
+  { path: `/jobwork/orders?id=${job("JWO/26-27/0001")}`, module: "jobwork" },
+  { path: `/jobwork/orders?id=${job("JWO/26-27/0003")}`, module: "jobwork" },
+  { path: `/jobwork/orders?id=${job("JWO/26-27/0002")}`, module: "jobwork", user: "user_knit" },
+  { path: "/jobwork/orders?new=1", module: "jobwork" },
+  { path: `/jobwork/challans?id=${id(moves, "goods sent", (m) => m.kind === "send")}`, module: "jobwork" },
+  { path: `/jobwork/challans?id=${id(moves, "goods received back", (m) => m.kind === "receive")}`, module: "jobwork" },
+  { path: `/jobwork/challans?id=${id(moves, "work done", (m) => m.kind === "work")}`, module: "jobwork", user: "user_knit" },
+  { path: `/jobwork/bills?id=${id(world.all("jobBills"), "job worker's bill", (b) => b.recovery > 0)}`, module: "jobwork", user: "user_cfo" },
+  { path: "/jobwork/stock?way=in", module: "jobwork" },
+  { path: "/jobwork/itc04?half=before", module: "jobwork", user: "user_cfo" },
+  // Costing
+  { path: `/costing?id=${orderNo("SO/26-27/00013")}`, module: "costing" },
+  { path: `/costing?id=${orderNo("SO/26-27/00009")}`, module: "costing" },
+  { path: `/costing/sheets?id=${id(sheets, "approved sheet", (x) => x.status === "approved" && x.kind === "garment")}`, module: "costing" },
+  { path: "/costing/sheets?new=1", module: "costing" },
+  { path: `/costing/sheets?new=1&from=${id(sheets, "yarn sheet", (x) => x.kind === "yarn")}`, module: "costing" },
 ];

@@ -78,6 +78,9 @@ export function fmtQty(q: Milli, dp = 0): string {
 
 /** Things that are counted, not weighed or measured. */
 const WHOLE = new Set(["pcs", "cone", "doz", "set", "box"]);
+export const isCounted = (uom: string | undefined): boolean => WHOLE.has(uom ?? "");
+/** Rounds a need up to whole units when the goods are counted: nobody buys part of a label. */
+export const wholeUp = (q: Milli, uom: string | undefined): Milli => (isCounted(uom) ? Math.ceil(q / MILLI) * MILLI : q);
 /** Quantity to the precision its unit deserves: whole pieces, two places for weights and lengths. */
 export const fmtQ = (q: Milli, uom: string | undefined): string => fmtQty(q, WHOLE.has(uom ?? "") && q % MILLI === 0 ? 0 : 2);
 /** The same with the unit after it. */
@@ -85,3 +88,7 @@ export const fmtQu = (q: Milli, uom: string | undefined): string => `${fmtQ(q, u
 
 export const fmtPct = (bp: BasisPoints, dp = 1): string => `${(bp / 100).toFixed(dp)}%`;
 export const fmtInt = (n: number): string => INR0.format(n);
+
+const UNIT_WORD: Record<string, string> = { kg: "a kg", m: "a metre", pcs: "a piece", cone: "a cone", doz: "a dozen", set: "a set", box: "a box", l: "a litre", ltr: "a litre", g: "a gram", min: "a minute" };
+/** "a kg", "a metre", "a piece": how a rate per unit reads in a sentence. */
+export const perUnit = (uom?: string): string => (uom ? (UNIT_WORD[uom] ?? `a ${uom}`) : "a unit");

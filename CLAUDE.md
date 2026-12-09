@@ -14,6 +14,7 @@ Multi-tenant textile ERP, fibre to shipment. Delivered as a demo with **no backe
 - Numbers are whole: money in paise, quantities in thousandths, percentages in basis points (`src/engine/num.ts`). Never use floats for either ledger. Show quantities with `fmtQu(q, uom)` so counted units stay whole.
 - Every record carries `tenantId`. Period locks, unit access and role permissions are checked inside the command.
 - Every making step posts through `postProduction` (`src/domain/production/post.ts`): weight in equals weight out plus waste, and it names the packages used and made so Trace keeps working. Unit places come from `placeFor` (`src/domain/org/places.ts`), never a fixed location id.
+- To change several address values at once use `useSetParams` (`src/ui/parts.tsx`); two `useParam` setters in a row overwrite each other.
 - A module above `BUILT_MILESTONE` in `src/config/modules.ts` stays out of navigation. Every screen is registered in `src/config/screens.ts`; that list drives navigation, Ctrl+K, access and the screen tests. Record pages, drawers and forms go in `e2e/pages.ts`, with a person whose role may act on them.
 - Statutory rates are never written from memory. Check the official source in the milestone that needs it, store source and date, log it in `docs/STATUTORY.md`, otherwise show "not verified".
 - Seed comes from running real commands (`src/seed`). After changing anything the seed uses, run `npm run seed`; the version in `src/seed/version.ts` changes and open browsers offer a fresh start.

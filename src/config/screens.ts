@@ -22,6 +22,7 @@ export interface Screen {
 export const AREAS = [
   { id: "overview", name: "Overview", icon: "layout-dashboard" },
   { id: "orders", name: "Orders", icon: "shopping-bag" },
+  { id: "planning", name: "Planning", icon: "calendar-range" },
   { id: "supply", name: "Supply", icon: "truck" },
   { id: "stock", name: "Stock", icon: "boxes" },
   { id: "make", name: "Production", icon: "factory" },
@@ -30,7 +31,9 @@ export const AREAS = [
   { id: "knitting", name: "Knitting", icon: "circle-dot-dashed", under: "make" },
   { id: "processing", name: "Processing", icon: "droplets", under: "make" },
   { id: "garments", name: "Garments", icon: "shirt", under: "make" },
+  { id: "jobwork", name: "Job work", icon: "repeat" },
   { id: "quality", name: "Quality", icon: "badge-check" },
+  { id: "costing", name: "Costing", icon: "indian-rupee" },
   { id: "approvals", name: "Approvals", icon: "stamp" },
   { id: "masters", name: "Masters", icon: "library" },
   { id: "settings", name: "Settings", icon: "settings" },
@@ -167,6 +170,17 @@ export const SCREENS: Screen[] = [
   { id: "garments.hourly", path: "/garments/hourly", title: "Hourly board", tab: "Hourly", about: "Output and faults, line by line, hour by hour", area: "garments", module: "garments", icon: "timer", keywords: "hour production board target dhu" },
   { id: "garments.checking", path: "/garments/checking", title: "Checking", about: "Sewn bundles checked, rework and rejects", area: "garments", module: "garments", icon: "list-checks", keywords: "trimming checking rework reject dhu" },
   { id: "garments.packing", path: "/garments/packing", title: "Packing and cartons", tab: "Packing", about: "Ratio and solid packing into cartons", area: "garments", module: "garments", icon: "package", keywords: "carton ratio solid pack" },
+  { id: "planning.hub", path: "/planning", title: "Planning overview", tab: "Overview", about: "Orders at risk, late tasks, shortages and load", area: "planning", module: "planning", icon: "calendar-range", keywords: "plan dashboard ppc" },
+  { id: "planning.tna", path: "/planning/tna", title: "Time and action", tab: "T&A", about: "Every order's dates, from lab dip to shipping", area: "planning", module: "planning", icon: "list-todo", keywords: "t&a tna critical path milestone delay replan" },
+  { id: "planning.capacity", path: "/planning/capacity", title: "Capacity plan", tab: "Capacity", about: "Load against capacity, week by week, and each order's stages", area: "planning", module: "planning", icon: "gantt-chart", keywords: "gantt load capacity schedule stage" },
+  { id: "planning.materials", path: "/planning/materials", title: "Material plan", tab: "Materials", about: "What open orders need, all the way down to cotton", area: "planning", module: "planning", icon: "network", keywords: "mrp bom explosion shortage net requirement" },
+  { id: "planning.templates", path: "/planning/templates", title: "Time-and-action templates", tab: "Templates", about: "Tasks and stages, counted back from the ship date", area: "planning", module: "planning", icon: "layout-template", keywords: "t&a template offset" },
+  { id: "jobwork.hub", path: "/jobwork", title: "Job work overview", tab: "Overview", about: "Goods out with job workers and parties' goods with us", area: "jobwork", module: "jobwork", icon: "repeat", keywords: "job work dashboard" },
+  { id: "jobwork.orders", path: "/jobwork/orders", title: "Job orders", tab: "Orders", about: "Work given out and work taken in", area: "jobwork", module: "jobwork", icon: "clipboard-list", keywords: "job order outsource subcontract" },
+  { id: "jobwork.challans", path: "/jobwork/challans", title: "Job work challans", tab: "Challans", about: "Goods sent, received back, taken in and returned", area: "jobwork", module: "jobwork", icon: "file-text", keywords: "delivery challan receipt" },
+  { id: "jobwork.bills", path: "/jobwork/bills", title: "Job work bills", tab: "Bills", about: "Charges, shortages recovered and what is owed", area: "jobwork", module: "jobwork", icon: "receipt-indian-rupee", keywords: "job work bill charge recovery" },
+  { id: "jobwork.stock", path: "/jobwork/stock", title: "Stock with others", tab: "Party stock", about: "Whose goods are where, and for how long", area: "jobwork", module: "jobwork", icon: "warehouse", keywords: "party stock ageing one year" },
+  { id: "jobwork.itc04", path: "/jobwork/itc04", title: "ITC-04 details", tab: "ITC-04", about: "Goods sent to and received from job workers, by half-year", area: "jobwork", module: "jobwork", icon: "file-spreadsheet", keywords: "itc04 itc-04 gst return job work" },
   { id: "quality.hub", path: "/quality", title: "Quality overview", tab: "Overview", about: "First quality, final inspection and open issues", area: "quality", module: "quality", icon: "badge-check", keywords: "quality dashboard" },
   { id: "quality.plans", path: "/quality/plans", title: "Quality plans", tab: "Plans", about: "What is checked, how and how often", area: "quality", module: "quality", icon: "clipboard-list", keywords: "inspection plan control limits" },
   { id: "quality.checks", path: "/quality/checks", title: "Incoming and in-process checks", tab: "Checks", about: "Readings against the plan", area: "quality", module: "quality", icon: "list-checks", keywords: "incoming inspection in process check" },
@@ -177,6 +191,10 @@ export const SCREENS: Screen[] = [
   { id: "quality.holds", path: "/quality/holds", title: "Quality holds", tab: "Holds", about: "Goods kept back until someone decides", area: "quality", module: "quality", icon: "hand", keywords: "hold quarantine release reject" },
   { id: "quality.certificates", path: "/quality/certificates", title: "Certificates", about: "Site and product certificates", area: "quality", module: "quality", icon: "award", keywords: "gots oeko tex certificate audit" },
   { id: "quality.complaints", path: "/quality/complaints", title: "Buyer complaints", tab: "Complaints", about: "Claims, answers and settlement", area: "quality", module: "quality", icon: "message-square-warning", keywords: "complaint claim buyer return" },
+  { id: "costing.hub", path: "/costing", title: "Order profit", tab: "Profit", about: "Every order: planned against what it is really costing", area: "costing", module: "costing", icon: "indian-rupee", keywords: "profitability margin order profit" },
+  { id: "costing.sheets", path: "/costing/sheets", title: "Cost sheets", tab: "Cost sheets", about: "Pre-costing for yarn, fabric and garments", area: "costing", module: "costing", icon: "calculator", keywords: "pre cost costing sheet cm smv" },
+  { id: "costing.variance", path: "/costing/variance", title: "Cost variance", tab: "Variance", about: "Planned against actual, element by element", area: "costing", module: "costing", icon: "scale", keywords: "variance actual standard" },
+  { id: "costing.valuation", path: "/costing/valuation", title: "Stock valuation", tab: "Valuation", about: "Stock at value, beside the books", area: "costing", module: "costing", icon: "boxes", keywords: "inventory valuation closing stock" },
   ...FLOOR_SCREENS.map((f): Screen => ({ id: `floor.${f.id}`, path: f.path, title: f.title, about: f.about, area: "make", module: f.module ?? "floor", action: f.action, icon: f.icon, keywords: `floor phone ${f.keywords ?? ""}`, quiet: true })),
   { id: "masters", path: "/masters", title: "All masters", about: "Everything the other screens are built from", area: "masters", module: "masters", icon: "library", keywords: "setup data" },
   ...MASTERS.map((m): Screen => ({ id: `masters.${m.id}`, path: `/masters/${m.id}`, title: m.title, about: m.about, area: "masters", module: "masters", icon: m.icon, keywords: m.group, quiet: true })),
@@ -184,4 +202,4 @@ export const SCREENS: Screen[] = [
   ...SETTINGS.map((s): Screen => ({ id: `settings.${s.slug}`, path: `/settings/${s.slug}`, title: s.title, about: s.about, area: "settings", module: s.slug === "demo" ? "overview" : "settings", icon: s.icon, keywords: s.keywords })),
 ];
 
-export const AREA_TINT: Record<AreaId, Tint> = { overview: "group", orders: "group", supply: "office", stock: "office", make: "group", spinning: "spinning", weaving: "weaving", knitting: "knitting", processing: "processing", garments: "garments", quality: "group", masters: "office", approvals: "group", settings: "office" };
+export const AREA_TINT: Record<AreaId, Tint> = { overview: "group", orders: "group", planning: "group", jobwork: "office", costing: "office", supply: "office", stock: "office", make: "group", spinning: "spinning", weaving: "weaving", knitting: "knitting", processing: "processing", garments: "garments", quality: "group", masters: "office", approvals: "group", settings: "office" };

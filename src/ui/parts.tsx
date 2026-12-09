@@ -298,6 +298,21 @@ export function FileButton({ label, accept, onFile, small }: { label: ReactNode;
 /* ---------- address bar ---------- */
 /** A record being read and a record being made are never open together. */
 const APART: Record<string, string[]> = { id: ["new", "item"], new: ["id", "item"] };
+/** Changes several address values in one step: an empty value removes it. */
+export function useSetParams(): (changes: Record<string, string>) => void {
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  return (changes) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    const q = next.toString();
+    router.push(q ? `${path}?${q}` : path, { scroll: false });
+  };
+}
 /** One value kept in the address bar, so a link can open it and Back closes it. */
 export function useParam(name: string): [string, (v: string) => void] {
   const params = useSearchParams();

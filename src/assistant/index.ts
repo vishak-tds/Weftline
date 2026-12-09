@@ -11,9 +11,11 @@ import { EFF_FLOOR, REJECT_CEILING, deptSeries, lastFullDay, productionAlerts, s
 import { approvalsFor, cashPosition, groupSummary, stockByStage } from "@/domain/overview";
 import { orderAlerts } from "@/domain/sales/alerts";
 import { supplyAlerts } from "@/domain/procurement/alerts";
+import { planAlerts } from "@/domain/planning/alerts";
 import type { User } from "@/domain/schema";
 import { FINISH, FINISH_FIRST } from "./finish";
 import { FLOOR } from "./floor";
+import { PLAN } from "./plan";
 import { TRADE } from "./trade";
 import type { Answer, Ask, Intent } from "./types";
 
@@ -35,6 +37,7 @@ function deptIn(text: string): Dept | undefined {
 
 export const INTENTS: Intent[] = [
   ...FINISH_FIRST,
+  ...PLAN,
   ...TRADE,
   ...FLOOR,
   ...FINISH,
@@ -174,7 +177,7 @@ export const INTENTS: Intent[] = [
     example: "What needs attention today?",
     words: /attention|alert|problem|issue|wrong|summary|brief/i,
     answer: ({ r, user, today }) => {
-      const a = [...productionAlerts(r, today), ...(can(r, user.id, "sales", "view") ? orderAlerts(r, user.tenantId, today) : []), ...(can(r, user.id, "procurement", "view") ? supplyAlerts(r, user.tenantId, today) : [])].sort((x, z) => RANK[x.tone] - RANK[z.tone]);
+      const a = [...productionAlerts(r, today), ...(can(r, user.id, "sales", "view") ? orderAlerts(r, user.tenantId, today) : []), ...(can(r, user.id, "procurement", "view") ? supplyAlerts(r, user.tenantId, today) : []), ...planAlerts(r, user.tenantId, today, { planning: can(r, user.id, "planning", "view"), jobwork: can(r, user.id, "jobwork", "view") })].sort((x, z) => RANK[x.tone] - RANK[z.tone]);
       return a.length ? { text: `${a.length} ${a.length === 1 ? "thing needs" : "things need"} attention.`, head: ["What", "Detail"], rows: a.slice(0, 12).map((x) => [x.title, x.detail]) } : { text: "Nothing is outside its limits today." };
     },
   },
