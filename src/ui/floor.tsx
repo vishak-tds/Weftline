@@ -128,7 +128,7 @@ export function BigRow({ href, onClick, icon, title, note, right, tone }: { href
 export function NoFloor() {
   return (
     <div className="card">
-      <Empty title="You are not posted to a production unit">The floor app works for people on a spinning, weaving or knitting floor. Switch person from the menu at the top right.</Empty>
+      <Empty title="You are not posted to a production unit">The floor app works for people on a spinning, weaving, knitting, process house or garment floor. Switch person from the menu at the top right.</Empty>
     </div>
   );
 }

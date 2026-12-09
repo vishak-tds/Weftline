@@ -238,6 +238,7 @@ export const MASTERS: MasterDef[] = [
       attr({ key: "gsm", label: "GSM", type: "int", list: true }),
       attr({ key: "shrinkWarp", label: "Shrinkage, warp", type: "dec", unit: "%" }),
       attr({ key: "shrinkWeft", label: "Shrinkage, weft", type: "dec", unit: "%" }),
+      attr({ key: "making", label: "Making cost", type: "dec", unit: "₹", hint: "Per metre or kg finished, added to the grey" }),
     ],
     derived: (v) => [
       { label: "Grams per metre", value: num(v.gsm) > 0 && num(v.widthCm) > 0 ? `${fixed(calc.gramsPerMetre(num(v.gsm), num(v.widthCm)), 0)} g` : "–" },
@@ -258,6 +259,7 @@ export const MASTERS: MasterDef[] = [
       attr({ key: "consumption", label: "Fabric per piece", type: "dec", unit: "m or kg" }),
       attr({ key: "smv", label: "SMV", type: "dec", unit: "min", list: true }),
       attr({ key: "season", label: "Season", type: "text" }),
+      attr({ key: "making", label: "Making cost", type: "dec", unit: "₹/pc", hint: "Cut, make and trim; a tenth is added at cutting, the rest at packing" }),
     ],
     derived: (v) => [
       { label: "Pieces per operator per shift", value: num(v.smv) > 0 ? fixed((480 / num(v.smv)) * 0.6, 1) : "–", note: "480 min at 60% efficiency" },
@@ -336,7 +338,7 @@ export const MASTERS: MasterDef[] = [
     singular: "waste",
     about: "Waste that is weighed, kept and sold.",
     icon: "recycle",
-    fields: [attr({ key: "from", label: "Comes from", type: "select", options: deptOptions, required: true, list: true }), attr({ key: "soft", label: "Type", type: "select", options: opts("Soft", "Hard", "Droppings"), list: true })],
+    fields: [attr({ key: "from", label: "Comes from", type: "select", options: deptOptions, required: true, list: true }), attr({ key: "soft", label: "Type", type: "select", options: opts("Soft", "Hard", "Droppings", "Cut bits", "Rejects"), list: true })],
   }),
   {
     id: "machines",

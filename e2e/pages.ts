@@ -8,7 +8,7 @@ const built = new Set<string>(MODULES.filter((m) => m.milestone <= BUILT_MILESTO
 export const screens = SCREENS.filter((s) => built.has(s.module));
 
 /** Someone whose role may do the work of each module. The administrator may only look at these. */
-const MAKER: Record<string, string> = { sales: "user_merch", pd: "user_merch", procurement: "user_purchase", inventory: "user_stores", spinning: "user_spin", weaving: "user_weave", knitting: "user_knit", floor: "user_floor_wvg" };
+const MAKER: Record<string, string> = { sales: "user_merch", pd: "user_merch", procurement: "user_purchase", inventory: "user_stores", spinning: "user_spin", weaving: "user_weave", knitting: "user_knit", floor: "user_floor_wvg", processing: "user_process", garments: "user_garment", quality: "user_quality" };
 export const maker = (module: string): string => MAKER[module] ?? "user_admin";
 
 const id = <T extends { id: string }>(rows: T[], what: string, test: (x: T) => boolean): string => {
@@ -32,6 +32,11 @@ const running = id(knitRuns, "running programme", (x) => x.status === "running")
 const sets = world.all("warpSets");
 const warped = sets.find((x) => x.status === "warped");
 const roll = world.all("pkgs").find((k) => k.kind === "roll" && k.status === "open")!;
+const batches = world.all("procBatches");
+const batch = (what: string, test: (x: (typeof batches)[number]) => boolean) => id(batches, what, test);
+const toInspect = id(world.all("pkgs"), "finished roll waiting for inspection", (k) => k.kind === "roll" && k.status === "open" && k.locationId === "loc_prc_qc" && k.attrs.grade === undefined);
+const ncrs = world.all("ncrs");
+const sky = world.all("pkgs").find((k) => k.kind === "carton" && k.attrs.shade === "SH-301")!;
 
 export interface Detail {
   path: string;
@@ -123,6 +128,38 @@ export const details: Detail[] = [
   { path: `/knitting/rolls?id=${madeOf("knit")}`, module: "knitting" },
   { path: "/knitting/yarn?issue=1", module: "knitting" },
   { path: `/orders/book/${knitRuns.find((x) => x.orderId)!.orderId}`, module: "sales" },
+  // Processing
+  { path: `/processing/batches?id=${batch("planned batch", (b) => b.status === "planned")}`, module: "processing" },
+  { path: `/processing/batches?id=${batch("batch on the floor", (b) => b.status === "running" && !b.checks.length)}`, module: "processing" },
+  { path: `/processing/batches?id=${batch("batch to strip", (b) => b.status === "running" && b.checks.at(-1)?.result === "strip")}`, module: "processing" },
+  { path: `/processing/batches?id=${batch("finished batch", (b) => b.status === "done")}`, module: "processing" },
+  { path: "/processing/batches?new=1", module: "processing" },
+  { path: `/processing/recipes?id=${id(world.all("recipes"), "approved recipe", (x) => x.status === "approved")}`, module: "processing" },
+  { path: `/processing/recipes?id=${id(world.all("recipes"), "draft recipe", (x) => x.status === "draft")}`, module: "processing" },
+  { path: "/processing/recipes?new=1", module: "processing" },
+  { path: `/processing/kitchen?id=${batch("batch to weigh out", (b) => b.status === "running" && !b.doses.length)}`, module: "processing" },
+  { path: `/processing/inspection?roll=${toInspect}`, module: "processing" },
+  { path: `/processing/inspection?id=${id(world.all("inspections"), "finished roll inspected", (x) => x.dept === "processing")}`, module: "processing" },
+  { path: "/floor/production", module: "floor", user: "user_floor_prc" },
+  { path: "/daily/new?dept=processing", module: "daily", user: "user_process" },
+  // Garments
+  { path: `/garments/cutting?id=${id(world.all("lays"), "cut lay", (x) => x.status === "cut")}`, module: "garments" },
+  { path: "/garments/cutting?new=1", module: "garments" },
+  { path: `/garments/lines?id=${machine("LN-09")}`, module: "garments" },
+  { path: `/stock/trace?code=${sky.code}`, module: "inventory" },
+  { path: "/floor/production", module: "floor", user: "user_floor_gmt" },
+  { path: "/daily/new?dept=garments", module: "daily", user: "user_garment" },
+  // Quality
+  ...(["plans", "checks", "aql", "lab", "ncr", "holds", "certificates", "complaints"] as const).map((p) => ({ path: `/quality/${p}?new=1`, module: "quality" as const })),
+  { path: `/quality/plans?id=${id(world.all("qcPlans"), "plan in use", (x) => x.active)}`, module: "quality" },
+  { path: `/quality/checks?id=${id(world.all("qcChecks"), "failed check", (x) => x.result === "fail")}`, module: "quality" },
+  { path: `/quality/aql?id=${id(world.all("aqls"), "failed final inspection", (x) => x.result === "fail")}`, module: "quality" },
+  { path: `/quality/lab?id=${id(world.all("fabricTests"), "failed lab test", (x) => x.results.some((r) => !r.ok))}`, module: "quality" },
+  ...(["open", "action", "verify", "closed"] as const).map((st) => ({ path: `/quality/ncr?id=${id(ncrs, `${st} report`, (x) => x.status === st)}`, module: "quality" as const })),
+  { path: `/quality/holds?id=${id(world.all("holds"), "goods on hold", (x) => x.status === "held")}`, module: "quality" },
+  { path: `/quality/certificates?id=${id(world.all("certs"), "certificate ending soon", (x) => x.validTo > "2026-12-03" && x.validTo < "2027-02-01")}`, module: "quality" },
+  { path: `/quality/complaints?id=${id(world.all("complaints"), "open complaint", (x) => x.status === "open")}`, module: "quality" },
+  { path: `/quality/fourpoint?id=${id(world.all("inspections"), "roll with faults", (x) => x.faults.length > 2)}`, module: "quality" },
   // Production and the floor
   { path: `/make/register?id=${madeOf("laydown")}`, module: "daily" },
   { path: `/make/breakdowns?id=${id(world.all("breakdowns"), "open breakdown", (b) => b.status === "open")}`, module: "floor", user: "user_maint" },

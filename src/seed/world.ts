@@ -14,6 +14,7 @@ import { runDay } from "./generate";
 import { makeKit, seedDesigns, seedOrders, seedSamples, seedTechPacks, type Events } from "./orders";
 import { seedCotton, seedCounts, seedOrderBuying, seedPackages } from "./stock";
 import { floorDay, floorMorning } from "./floor";
+import { finishDay, finishMorning } from "./finish";
 import { supplyDay } from "./supply";
 
 export const ctxFor = (userId: string, day: string, time = "10:00"): Ctx => ({ tenantId: TENANT, userId, today: day, now: `${day}T${time}` });
@@ -183,10 +184,12 @@ export function buildWorld(opts: { floor?: boolean } = {}): AppDb {
     for (const f of events.get(day) ?? []) f(day);
     if (day >= addDays(GO_LIVE, 3)) runDay(db, day, { today: TODAY, skip: day === yesterday ? (dept, shift) => dept === "knitting" && shift === "C" : undefined });
     if (floor) floorDay(db, day, { auto: true, unreported: day === yesterday ? "C" : undefined });
+    if (floor) finishDay(db, day, { auto: true });
     supplyDay(db, day, { auto: true });
   }
   for (const f of events.get(TODAY) ?? []) f(TODAY);
   if (floor) floorMorning(db, TODAY);
+  if (floor) finishMorning(db, TODAY);
 
   // Two parties waiting for a decision, so the approvals inbox has real work in it.
   const party = (userId: string, time: string, values: Record<string, unknown>) =>

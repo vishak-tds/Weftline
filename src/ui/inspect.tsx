@@ -12,6 +12,7 @@ import { GRADE_LIMIT, GRADE_NAME, faultTotals, scoreRoll } from "@/domain/produc
 import { gradeSplit, inspectionsIn, rollsWaiting, type Waiting } from "@/domain/production/queries";
 import { faultPoints } from "@/domain/textile/calc";
 import { inspectGrey } from "@/domain/weaving/commands";
+import { inspectFinished } from "@/domain/processing/commands";
 import type { Fault, Inspection, Unit } from "@/domain/schema";
 import { inspectionDoc } from "@/outputs/make";
 import { HBars } from "./charts";
@@ -24,7 +25,7 @@ import { Facts, FormError, History, Lines, PdfButton, useParam } from "./parts";
 import { useCan, useMe, useQuery, useRun } from "./provider";
 import { Status, statusOptions, statusText } from "./status";
 
-const COMMAND = { weaving: inspectGrey, knitting: inspectKnit } as const;
+const COMMAND = { weaving: inspectGrey, knitting: inspectKnit, processing: inspectFinished } as const;
 type Floor = keyof typeof COMMAND;
 
 /* ---------- the strip ---------- */
@@ -177,6 +178,7 @@ interface Row {
   defectId: string;
   at?: Milli;
   size?: number;
+  across?: number;
 }
 function CheckForm({ dept, unit, pkgId, onDone, hasNext }: { dept: Floor; unit: Unit; pkgId: string; onDone: (next: boolean) => void; hasNext: boolean }) {
   const run = useRun();
@@ -190,7 +192,7 @@ function CheckForm({ dept, unit, pkgId, onDone, hasNext }: { dept: Floor; unit: 
     },
     [pkgId, dept, unit.id],
   );
-  const form = useForm({ shift: now.shift, qty: x.pkg.qty as number | undefined, widthIn: Number(x.item.attrs.widthIn ?? 0) * 100 as number | undefined, rows: [] as Row[], hold: false, note: "" });
+  const form = useForm({ shift: now.shift, qty: x.pkg.qty as number | undefined, widthIn: Math.round((Number(x.item.attrs.widthIn ?? 0) || Number(x.item.attrs.widthCm ?? 0) / 2.54) * 100) as number | undefined, rows: [] as Row[], hold: false, note: "" });
   const { v } = form;
   const [kind, setKind] = useState(x.defects[0]?.id ?? "");
   const faults: Fault[] = v.rows.filter((f) => f.defectId && f.size).map((f): Fault => [f.defectId, f.at ?? 0, f.size!]);
@@ -200,7 +202,7 @@ function CheckForm({ dept, unit, pkgId, onDone, hasNext }: { dept: Floor; unit: 
   const add = (at?: Milli) => form.set({ rows: [...v.rows, { key: key(), defectId: kind, at, size: 50 }] });
   const row = (k: number, p: Partial<Row>) => form.set({ rows: v.rows.map((f) => (f.key === k ? { ...f, ...p } : f)) });
   const save = (more: boolean) => {
-    const res = run(COMMAND[dept], { date: now.date, shift: v.shift, rolls: [{ pkgId, qty: v.qty ?? 0, widthIn: (v.widthIn ?? 0) / 100, faults: v.rows.map((f) => ({ defectId: f.defectId, at: f.at ?? 0, size: f.size ?? 0 })), hold: v.hold, note: v.note }] }, `${x.pkg.code} checked.`);
+    const res = run(COMMAND[dept], { date: now.date, shift: v.shift, rolls: [{ pkgId, qty: v.qty ?? 0, widthIn: (v.widthIn ?? 0) / 100, faults: v.rows.map((f) => ({ defectId: f.defectId, at: f.at ?? 0, size: f.size ?? 0, ...(f.across !== undefined ? { across: f.across } : {}) })), hold: v.hold, note: v.note }] }, `${x.pkg.code} checked.`);
     if (res.ok) onDone(more);
     else form.setErrors({ ...res.fields, "": res.message });
   };
@@ -244,8 +246,8 @@ function CheckForm({ dept, unit, pkgId, onDone, hasNext }: { dept: Floor; unit: 
         ) : (
           <ul className="space-y-2">
             {v.rows.map((f, n) => (
-              <li key={f.key} className="grid grid-cols-[1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1.4fr_1fr_1fr_auto]">
-                <select className="input max-sm:col-span-3" aria-label={`Fault ${n + 1}`} aria-invalid={err(n, "defectId") ? true : undefined} value={f.defectId} onChange={(e) => row(f.key, { defectId: e.target.value })}>
+              <li key={f.key} className="grid grid-cols-[1fr_1fr_1fr_auto] items-start gap-2 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
+                <select className="input max-sm:col-span-4" aria-label={`Fault ${n + 1}`} aria-invalid={err(n, "defectId") ? true : undefined} value={f.defectId} onChange={(e) => row(f.key, { defectId: e.target.value })}>
                   {x.defects.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -257,6 +259,7 @@ function CheckForm({ dept, unit, pkgId, onDone, hasNext }: { dept: Floor; unit: 
                   {err(n, "at") && <p className="mt-1 text-[12.5px] text-bad-ink">{err(n, "at")}</p>}
                 </div>
                 <NumInput aria-label={`Length of fault ${n + 1}`} value={f.size} unit="mm" onChange={(z) => row(f.key, { size: z })} />
+                <NumInput aria-label={`How far fault ${n + 1} lies from the left edge`} placeholder="Across" value={f.across} unit="cm" onChange={(c) => row(f.key, { across: c })} />
                 <Round label={`Remove fault ${n + 1}`} onClick={() => form.set({ rows: v.rows.filter((k) => k.key !== f.key) })}>
                   <Trash2 size={15} />
                 </Round>
@@ -267,7 +270,7 @@ function CheckForm({ dept, unit, pkgId, onDone, hasNext }: { dept: Floor; unit: 
         <Button small className="mt-2" onClick={() => add(milli(0))}>
           <Plus size={15} aria-hidden /> Add a fault
         </Button>
-        <p className="mt-2 text-[12.5px] text-muted">Up to 3 in is 1 point, up to 6 in 2, up to 9 in 3, longer 4. No metre counts more than 4 points.</p>
+        <p className="mt-2 text-[12.5px] text-muted">Up to 3 in is 1 point, up to 6 in 2, up to 9 in 3, longer 4. No yard counts more than 4 points. Across is how far the fault lies from the left edge; it puts the fault on the four-point map.</p>
       </fieldset>
       <div className="flex items-center justify-between gap-3 rounded-[18px] bg-well px-4 py-3">
         <span>

@@ -385,7 +385,8 @@ function inspectRolls(f: Floor, shift: string, limit: number): void {
     const r = rng(hash(`insp|${w.pkg.code}`));
     const weak = loom === "L-052" || loom === "L-058" ? 3.4 : rng(hash(loom))() > 0.92 ? 2 : 1;
     const story = sort.code === "G-POP60" && ago >= 1 && ago <= 4 ? 1.45 : 1;
-    const metres = w.pkg.qty / 1000 - Math.round(r() * 2);
+    // A metre or two is lost at the cut ends; a short end-of-beam roll loses less.
+    const metres = w.pkg.qty / 1000 - Math.min(Math.round(r() * 2), Math.floor(w.pkg.qty / 20_000));
     const widthIn = Number(sort.attrs.widthIn) - Math.round(r() * 4) / 4;
     return { pkgId: w.pkg.id, qty: milli(metres), widthIn, faults: faults(f, `f|${w.pkg.code}`, metres, (metres / 600) * (Number(sort.attrs.widthIn) / 63) * 22 * weak * story, WEAVING_FAULTS), hold: r() < 0.008, note: "" };
   });

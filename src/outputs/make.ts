@@ -7,6 +7,7 @@ import { machineSpec } from "@/domain/production/machine";
 import { limitsOf, outOf } from "@/domain/spinning/calc";
 import { clothOf, countOf } from "@/domain/weaving/calc";
 import { faultPoints, needleCount } from "@/domain/textile/calc";
+import type { Fault } from "@/domain/schema";
 import type { PdfDoc } from "./pdf";
 import { FOOT, company, person } from "./docs";
 
@@ -105,7 +106,7 @@ export function setDoc(r: R, id: string): PdfDoc {
 }
 
 /** The roll from end to end, with its faults where they lie. */
-function drawStrip(doc: jsPDF, faults: [string, number, number][], metres: number, x: number, y: number, w: number): void {
+function drawStrip(doc: jsPDF, faults: Fault[], metres: number, x: number, y: number, w: number): void {
   doc.setDrawColor(150, 163, 180).setFillColor(243, 246, 250).setLineWidth(0.2).rect(x, y + 4, w, 12, "FD");
   for (const [, at, size] of faults) {
     const p = faultPoints(size);

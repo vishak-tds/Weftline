@@ -19,7 +19,7 @@ export interface RollCheck {
 }
 /** Points, score and grade of a roll. Knits are weighed, so their length comes from the weight. */
 export function scoreRoll(item: Item, c: RollCheck): { metres: number; points: number; score: number; grade: "A" | "B" | "C" } {
-  const metres = item.uom === "m" ? c.qty / 1000 : rollMetres(c.qty / 1000, Number(item.attrs.gsmKnit ?? 0) || 1, c.widthIn);
+  const metres = item.uom === "m" ? c.qty / 1000 : rollMetres(c.qty / 1000, Number(item.attrs.gsmKnit ?? item.attrs.gsm ?? 0) || 1, c.widthIn);
   const points = cappedPoints(c.faults.map(([, at, size]) => ({ at: at / 1000, points: faultPoints(size) })));
   const score = Math.round(fourPointScore(points, metres, c.widthIn) * 100);
   return { metres: Math.round(metres * 1000), points, score, grade: score <= GRADE_LIMIT.A ? "A" : score <= GRADE_LIMIT.B ? "B" : "C" };
@@ -34,7 +34,7 @@ export const zInspect = z.object({
         pkgId: z.string().min(1, "Choose a roll."),
         qty: zPos,
         widthIn: z.number("Enter the width.").positive("Enter the width.").max(160, "That width is too large."),
-        faults: z.array(z.object({ defectId: z.string().min(1, "Choose the fault."), at: zNonNeg, size: z.number("Enter the length.").int().positive("Enter the length.") })),
+        faults: z.array(z.object({ defectId: z.string().min(1, "Choose the fault."), at: zNonNeg, size: z.number("Enter the length.").int().positive("Enter the length."), across: z.number().int().min(0).max(400).optional() })),
         hold: z.boolean(),
         note: z.string(),
       }),
@@ -43,8 +43,16 @@ export const zInspect = z.object({
 });
 type Input = z.infer<typeof zInspect>;
 
-/** Checks rolls and moves them to the grey godown. A roll on hold stays at inspection. */
+const fault = (x: { defectId: string; at: number; size: number; across?: number }): Fault => (x.across === undefined ? [x.defectId, x.at, x.size] : [x.defectId, x.at, x.size, x.across]);
+/** What a department inspects, and where a good roll goes after. */
+const KIND_OF: Partial<Record<Dept, { kind: Item["kind"]; to: "grey" | "finished" }>> = { weaving: { kind: "grey", to: "grey" }, knitting: { kind: "grey", to: "grey" }, processing: { kind: "finished", to: "finished" } };
+/** The order a roll was made for, through the loom, programme or batch it came from. */
+export const orderOfRun = (r: R, runId: string): string => r.get("loomRuns", runId)?.orderId || r.get("knitRuns", runId)?.orderId || r.get("procBatches", runId)?.orderId || "";
+
+/** Checks rolls and moves them on to the godown. A roll on hold stays at inspection. */
 export function inspect(tx: T, ctx: Ctx, dept: Dept, i: Input): Inspection[] {
+  const spec = KIND_OF[dept];
+  rule(spec, "This department does not inspect rolls.");
   notFuture(i.date, ctx);
   const moves = new Map<string, { k: Pkg; from: Location; to: Location; out: number; in: number }>();
   const done: Inspection[] = [];
@@ -54,14 +62,14 @@ export function inspect(tx: T, ctx: Ctx, dept: Dept, i: Input): Inspection[] {
     const from = must(tx, "locations", k.locationId);
     const unit = must(tx, "units", from.unitId);
     const f = `rolls.${n}`;
-    rule(k.kind === "roll" && item.kind === "grey" && unit.dept === dept, `${k.code} is not a ${dept} roll.`, `${f}.pkgId`);
+    rule(k.kind === "roll" && item.kind === spec.kind && unit.dept === dept, `${k.code} is not a ${dept} roll.`, `${f}.pkgId`);
     rule(k.status === "open" && from.use === "qc", `${k.code} is not waiting for inspection.`, `${f}.pkgId`);
     requireUnit(tx, ctx, unit.id);
     rule(unit.shifts.includes(i.shift), `${unit.name} does not run shift ${i.shift}.`, "shift");
     checkPeriod(tx, unit.entityId, i.date);
     rule(Math.abs(roll.qty - k.qty) * 10 <= k.qty, `${k.code} was made as ${k.qty / 1000} ${item.uom}. A difference over 10% needs a new doff entry.`, `${f}.qty`);
-    const s = scoreRoll(item, { ...roll, faults: roll.faults.map((x): Fault => [x.defectId, x.at, x.size]) });
-    const faults = roll.faults.map((x): Fault => [x.defectId, x.at, x.size]);
+    const faults = roll.faults.map(fault);
+    const s = scoreRoll(item, { ...roll, faults });
     faults.forEach(([defectId, at], m) => {
       const d = must(tx, "defects", defectId);
       rule(d.dept === dept, `${d.name} is not a ${dept} fault.`, `${f}.faults.${m}.defectId`);
@@ -100,7 +108,7 @@ export function inspect(tx: T, ctx: Ctx, dept: Dept, i: Input): Inspection[] {
       tx.update("pkgs", k.id, { attrs });
       return;
     }
-    const to = placeFor(tx, unit.id, "grey");
+    const to = placeFor(tx, unit.id, spec.to);
     tx.update("pkgs", k.id, { attrs, qty: roll.qty, locationId: to.id });
     const key = `${k.itemId}|${k.lotId}|${from.id}`;
     const g = moves.get(key) ?? { k, from, to, out: 0, in: 0 };
@@ -111,7 +119,7 @@ export function inspect(tx: T, ctx: Ctx, dept: Dept, i: Input): Inspection[] {
     const value = -postStock(tx, ctx, { ...at, locationId: m.from.id, qty: -m.out });
     postStock(tx, ctx, { ...at, locationId: m.to.id, qty: m.in, value });
   }
-  for (const x of done) if (x.grade === "A" || x.grade === "B") holdForOrder(tx, ctx, { orderId: tx.get("loomRuns", x.runId)?.orderId || tx.get("knitRuns", x.runId)?.orderId || "", itemId: x.itemId, lotId: x.lotId, locationId: must(tx, "pkgs", x.pkgId).locationId, qty: x.qty, date: x.date });
+  for (const x of done) if (x.grade === "A" || x.grade === "B") holdForOrder(tx, ctx, { orderId: orderOfRun(tx, x.runId), itemId: x.itemId, lotId: x.lotId, locationId: must(tx, "pkgs", x.pkgId).locationId, qty: x.qty, date: x.date });
   return done;
 }
 

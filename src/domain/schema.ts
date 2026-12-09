@@ -43,7 +43,7 @@ export interface Unit extends Master {
   site?: { lat: number; lng: number; radiusM: number };
 }
 /** What a place is for, so production knows where to take from and put to. */
-export const LOCATION_USES = ["bale", "yarn", "beam", "grey", "finished", "stores", "floor", "qc", "waste", "goods"] as const;
+export const LOCATION_USES = ["bale", "yarn", "beam", "grey", "finished", "stores", "floor", "qc", "waste", "goods", "dyes", "trims", "hold"] as const;
 export type LocationUse = (typeof LOCATION_USES)[number];
 export interface Location extends Master {
   unitId: string;
@@ -686,6 +686,8 @@ export interface Transfer extends Row {
   number: string;
   date: Day;
   entityId: string;
+  /** Set when the goods go to the other company of the group. */
+  toEntityId?: string;
   fromId: string;
   toId: string;
   lines: StockLine[];
@@ -747,13 +749,15 @@ export interface GatePass extends Row {
 }
 
 /* ---------- production ---------- */
-export const PROD_KINDS = ["laydown", "cone", "spinwaste", "warp", "size", "weave", "fell", "knit"] as const;
+export const PROD_KINDS = ["laydown", "cone", "spinwaste", "warp", "size", "weave", "fell", "knit", "dye", "cut", "pack"] as const;
 export type ProdKind = (typeof PROD_KINDS)[number];
 export interface ProdIn {
   itemId: string;
   lotId: string;
   locationId: string;
   qty: Milli;
+  /** Weight, for goods counted in metres or pieces. Left out when the quantity is the weight. */
+  kg?: Milli;
   value: Paise;
   /** Cones, size chemicals and the like: they add cost but not weight. */
   extra: boolean;
@@ -934,8 +938,8 @@ export interface LoomShift extends Row {
   lines: LoomShiftLine[];
   by: string;
 }
-/** One fault: what it is, metres from the start in thousandths, and its length in millimetres. */
-export type Fault = [defectId: string, at: Milli, size: number];
+/** One fault: what it is, metres from the start in thousandths, its length in millimetres and, when noted, centimetres from the left edge. */
+export type Fault = [defectId: string, at: Milli, size: number, across?: number];
 export interface Inspection extends Row {
   number: string;
   date: Day;
@@ -980,6 +984,291 @@ export interface KnitRun extends Row {
   dueOn: Day;
   status: "planned" | "running" | "done" | "cancelled";
   note: string;
+  by: string;
+}
+
+
+/* ---------- processing ---------- */
+export interface RecipeLine {
+  itemId: string;
+  /** Dyes as a percentage on the weight of the cloth, chemicals in grams a litre. Both in thousandths. */
+  unit: "owf" | "gpl";
+  amount: Milli;
+}
+export interface Recipe extends Row {
+  number: string;
+  date: Day;
+  shadeId: string;
+  itemId: string;
+  /** The lab dip the recipe was taken from. */
+  sampleId: string;
+  method: "pad" | "exhaust" | "print";
+  /** Litres of liquor for each kg of cloth, in hundredths: 600 is 1:6, 70 is a 70% pick-up. */
+  liquor: number;
+  lines: RecipeLine[];
+  /** Strength used in bulk against the lab, in basis points. */
+  bulkBp: BasisPoints;
+  version: number;
+  status: "draft" | "approved" | "retired";
+  note: string;
+  by: string;
+}
+export interface BatchStage {
+  processId: string;
+  machineId: string;
+  at: Moment;
+  by: string;
+  note: string;
+}
+export interface Dose {
+  itemId: string;
+  lotId: string;
+  qty: Milli;
+  at: Moment;
+  /** A top-up after a shade check. */
+  add: boolean;
+}
+export interface ShadeCheck {
+  at: Moment;
+  /** Measured colour, hundredths of L*, a*, b*. */
+  lab: [number, number, number];
+  /** CMC(2:1) difference from the standard, in hundredths. */
+  de: number;
+  result: "pass" | "add" | "strip";
+  note: string;
+  by: string;
+}
+/** A lot of grey cloth going through the process house together. */
+export interface ProcBatch extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  itemId: string;
+  greyId: string;
+  lotId: string;
+  shadeId: string;
+  orderId: string;
+  routeId: string;
+  recipeId: string;
+  machineId: string;
+  /** Grey taken in, by lot, with the rolls that came. */
+  grey: { lotId: string; qty: Milli; pkgIds: string[] }[];
+  /** The batch labels made when it started, one for each grey lot. */
+  pkgIds: string[];
+  qty: Milli;
+  kg: Milli;
+  stages: BatchStage[];
+  doses: Dose[];
+  checks: ShadeCheck[];
+  /** Width in hundredths of a cm, weight in grams a square metre, shrinkage in basis points (minus is shrinking). */
+  finish?: { widthCm: number; gsm: number; shrinkL: BasisPoints; shrinkW: BasisPoints };
+  planStart: Moment;
+  planHours: number;
+  status: "planned" | "running" | "done" | "cancelled";
+  productionId: string;
+  note: string;
+  by: string;
+}
+/** One day at the effluent plant. Readings in hundredths. */
+export interface EtpLog extends Row {
+  date: Day;
+  unitId: string;
+  waterKl: Milli;
+  effluentKl: Milli;
+  recycledKl: Milli;
+  sludgeKg: Milli;
+  inlet: Record<string, number>;
+  outlet: Record<string, number>;
+  note: string;
+  by: string;
+}
+
+/* ---------- garments ---------- */
+export interface Lay extends Row {
+  number: string;
+  date: Day;
+  entityId: string;
+  unitId: string;
+  orderId: string;
+  itemId: string;
+  shadeId: string;
+  fabricId: string;
+  /** Shade band of the rolls in the lay, so pieces of one garment match. */
+  band: string;
+  rollIds: string[];
+  markerM: Milli;
+  markerEffBp: BasisPoints;
+  plies: number;
+  ratio: { size: string; n: number }[];
+  pcs: number;
+  bundleSize: number;
+  fabricQty: Milli;
+  status: "planned" | "cut" | "cancelled";
+  productionId: string;
+  note: string;
+  by: string;
+}
+/** What a sewing line is making, and how its people are spread over the operations. */
+export interface LinePlan extends Row {
+  unitId: string;
+  lineId: string;
+  orderId: string;
+  itemId: string;
+  startedOn: Day;
+  operators: number;
+  targetEffBp: BasisPoints;
+  alloc: { opId: string; operators: number }[];
+  status: "running" | "done";
+  by: string;
+}
+/** A line's output hour by hour, from 09:00. */
+export interface LineDay extends Row {
+  date: Day;
+  unitId: string;
+  lineId: string;
+  orderId: string;
+  itemId: string;
+  operators: number;
+  target: number;
+  hours: number[];
+  defects: number[];
+  by: string;
+}
+
+/* ---------- quality ---------- */
+export interface QcPlan extends Master {
+  stage: "incoming" | "process" | "final";
+  dept: Dept | "";
+  itemKind: ItemKind | "";
+  checks: { name: string; method: string; unit: string; min?: number; max?: number; every: string }[];
+  about: string;
+}
+export interface QcCheck extends Row {
+  number: string;
+  date: Day;
+  stage: "incoming" | "process";
+  unitId: string;
+  planId: string;
+  refType: "grn" | "lot" | "batch" | "line" | "pkg";
+  refId: string;
+  itemId: string;
+  lotId: string;
+  sample: number;
+  /** Readings in hundredths, in the plan's order. */
+  readings: { name: string; value: number; ok: boolean }[];
+  result: "pass" | "fail" | "hold";
+  note: string;
+  by: string;
+}
+export interface AqlInspection extends Row {
+  number: string;
+  date: Day;
+  unitId: string;
+  orderId: string;
+  itemId: string;
+  shadeId: string;
+  lotQty: number;
+  cartons: number;
+  code: string;
+  sample: number;
+  /** Acceptable quality levels in hundredths: 250 is 2.5. */
+  aqlMajor: number;
+  aqlMinor: number;
+  found: { defectId: string; level: "critical" | "major" | "minor"; count: number }[];
+  pkgIds: string[];
+  result: "pass" | "fail";
+  inspector: string;
+  note: string;
+  by: string;
+}
+export interface FabricTest extends Row {
+  number: string;
+  date: Day;
+  unitId: string;
+  itemId: string;
+  lotId: string;
+  batchId: string;
+  orderId: string;
+  results: { test: string; method: string; value: string; need: string; ok: boolean }[];
+  result: "pass" | "fail";
+  lab: string;
+  note: string;
+  by: string;
+}
+export interface Ncr extends Row {
+  number: string;
+  date: Day;
+  unitId: string;
+  dept: Dept | "";
+  source: "inspection" | "complaint" | "audit" | "floor" | "supplier";
+  refId: string;
+  what: string;
+  qty: string;
+  severity: "minor" | "major" | "critical";
+  containment: string;
+  cause: string;
+  correction: string;
+  corrective: string;
+  preventive: string;
+  ownerId: string;
+  dueOn: Day;
+  status: "open" | "action" | "verify" | "closed";
+  closedOn: Day;
+  verifiedBy: string;
+  by: string;
+}
+export interface Hold extends Row {
+  number: string;
+  date: Day;
+  unitId: string;
+  itemId: string;
+  lotId: string;
+  fromId: string;
+  holdId: string;
+  qty: Milli;
+  pkgIds: string[];
+  /** Orders' claims taken off the goods while they are held; given back on release. */
+  claims: { orderId: string; qty: Milli }[];
+  reason: string;
+  ncrId: string;
+  status: "held" | "released" | "rejected";
+  decidedOn: Day;
+  decidedBy: string;
+  decision: string;
+  by: string;
+}
+export interface Certificate extends Row {
+  kind: "site" | "product";
+  standard: string;
+  issuer: string;
+  number: string;
+  scope: string;
+  unitIds: string[];
+  orderId: string;
+  lotIds: string[];
+  validFrom: Day;
+  validTo: Day;
+  note: string;
+  by: string;
+}
+export interface Complaint extends Row {
+  number: string;
+  date: Day;
+  partyId: string;
+  orderId: string;
+  itemId: string;
+  category: "shade" | "measurement" | "stitching" | "fabric" | "packing" | "late" | "other";
+  what: string;
+  qty: number;
+  severity: "minor" | "major" | "critical";
+  claim: Minor;
+  currency: string;
+  status: "open" | "investigating" | "answered" | "closed";
+  ncrId: string;
+  answer: string;
+  settled: Minor;
+  closedOn: Day;
   by: string;
 }
 
@@ -1122,6 +1411,20 @@ export type Schema = {
   breakdowns: Breakdown;
   floorChecks: FloorCheck;
   punches: Punch;
+  recipes: Recipe;
+  procBatches: ProcBatch;
+  etpLogs: EtpLog;
+  lays: Lay;
+  linePlans: LinePlan;
+  lineDays: LineDay;
+  qcPlans: QcPlan;
+  qcChecks: QcCheck;
+  aqls: AqlInspection;
+  fabricTests: FabricTest;
+  ncrs: Ncr;
+  holds: Hold;
+  certs: Certificate;
+  complaints: Complaint;
 };
 export type TableName = keyof Schema & string;
 
@@ -1154,7 +1457,7 @@ export const TABLES: TableDefs<Schema> = {
   settings: {},
   counters: {},
   lots: { indexes: { item: (r) => r.itemId } },
-  pkgs: { indexes: { code: (r) => r.code, lot: (r) => r.lotId, item: (r) => r.itemId, open: (r) => (r.status === "open" ? r.locationId : undefined) } },
+  pkgs: { indexes: { code: (r) => r.code, lot: (r) => r.lotId, item: (r) => r.itemId, kind: (r) => r.kind, open: (r) => (r.status === "open" ? r.locationId : undefined) } },
   pkgLinks: { indexes: { from: (r) => r.fromId, to: (r) => r.toId } },
   stockMoves: { indexes: { item: (r) => r.itemId, doc: (r) => `${r.docType}|${r.docId}` } },
   stockBals: { indexes: { item: (r) => r.itemId, location: (r) => r.locationId } },
@@ -1197,4 +1500,18 @@ export const TABLES: TableDefs<Schema> = {
   breakdowns: { indexes: { status: (r) => r.status, machine: (r) => r.machineId } },
   floorChecks: { indexes: { status: (r) => r.status, dept: (r) => r.dept } },
   punches: { indexes: { date: (r) => r.date, user: (r) => r.userId } },
+  recipes: { indexes: { shade: (r) => r.shadeId, sample: (r) => r.sampleId || undefined } },
+  procBatches: { indexes: { status: (r) => r.status, order: (r) => r.orderId || undefined, date: (r) => r.date, lot: (r) => r.lotId } },
+  etpLogs: { indexes: { date: (r) => r.date } },
+  lays: { indexes: { status: (r) => r.status, order: (r) => r.orderId || undefined, date: (r) => r.date } },
+  linePlans: { indexes: { line: (r) => r.lineId, status: (r) => r.status, order: (r) => r.orderId || undefined } },
+  lineDays: { indexes: { date: (r) => r.date, line: (r) => r.lineId } },
+  qcPlans: {},
+  qcChecks: { indexes: { date: (r) => r.date, ref: (r) => r.refId || undefined } },
+  aqls: { indexes: { order: (r) => r.orderId || undefined, date: (r) => r.date } },
+  fabricTests: { indexes: { date: (r) => r.date, batch: (r) => r.batchId || undefined, order: (r) => r.orderId || undefined } },
+  ncrs: { indexes: { status: (r) => r.status, ref: (r) => r.refId || undefined } },
+  holds: { indexes: { status: (r) => r.status } },
+  certs: {},
+  complaints: { indexes: { status: (r) => r.status, order: (r) => r.orderId || undefined, party: (r) => r.partyId } },
 };

@@ -8,6 +8,7 @@ import { freeAt } from "../inventory/queries";
 import { INVENTORY_KEY, postVoucher } from "../ledgers/gl";
 import { OWN, linkPkgs, postStock } from "../ledgers/stock";
 import { placeFor } from "../org/places";
+import { weighOf } from "./weight";
 import type { Item, Lot, Pkg, ProdIn, ProdKind, ProdOut, Production } from "../schema";
 
 /**
@@ -20,6 +21,8 @@ export interface Take {
   lotId?: string;
   locationId: string;
   qty: Milli;
+  /** Weight of what is taken, for goods counted in metres or pieces. Left out, it is worked out from the item. */
+  kg?: Milli;
   pkgIds?: string[];
   /** Adds cost but no weight: cones, size chemicals. */
   extra?: boolean;
@@ -41,6 +44,8 @@ export interface Make {
   qty: Milli;
   kg: Milli;
   pieces: Piece[];
+  /** Making cost per unit for this step. Left out, the item's own rate is added where one item becomes another. */
+  rate?: Paise;
 }
 export interface Job {
   kind: ProdKind;
@@ -53,6 +58,8 @@ export interface Job {
   makes: Make[];
   waste?: { itemId: string; qty: Milli; processId?: string }[];
   lossQty?: Milli;
+  /** The weight lost is normal for the process (size and wax washed out), so its value stays in the goods. */
+  keepLoss?: boolean;
   split?: Record<string, Milli>;
   note?: string;
 }
@@ -85,6 +92,7 @@ interface Resolved {
   lotId: string;
   locationId: string;
   qty: Milli;
+  kg: Milli;
   pkgIds?: string[];
   extra: boolean;
   field: string;
@@ -94,22 +102,27 @@ function resolve(tx: T, job: Job): Resolved[] {
   const generic = new Set<string>();
   job.takes.forEach((t, n) => {
     if (t.qty === 0) return;
+    const item = must(tx, "items", t.itemId);
+    const weight = t.extra ? 0 : (t.kg ?? weighOf(item, t.qty));
+    rule(t.extra || item.uom === "kg" || weight > 0, `The weight of ${item.name} is not known. Enter it with the quantity.`, t.field ?? "qty");
     const base = { take: n, itemId: t.itemId, locationId: t.locationId, extra: !!t.extra, field: t.field ?? "qty" };
     if (t.lotId !== undefined) {
-      out.push({ ...base, lotId: t.lotId, qty: t.qty, pkgIds: t.pkgIds });
+      out.push({ ...base, lotId: t.lotId, qty: t.qty, kg: weight, pkgIds: t.pkgIds });
       return;
     }
     const key = `${t.itemId}|${t.locationId}`;
     if (generic.has(key)) throw new Error("Add up takes of the same item before posting.");
     generic.add(key);
     let left = t.qty;
+    const from: { lotId: string; qty: Milli }[] = [];
     for (const x of oldestFirst(tx, t.itemId, t.locationId, job.orderId)) {
       if (left <= 0) break;
       const q = Math.min(left, x.free);
-      out.push({ ...base, lotId: x.lotId, qty: q });
+      from.push({ lotId: x.lotId, qty: q });
       left -= q;
     }
-    const item = must(tx, "items", t.itemId);
+    const kgs = allocate(weight, from.map((x) => x.qty));
+    from.forEach((x, k) => out.push({ ...base, lotId: x.lotId, qty: x.qty, kg: kgs[k]! }));
     rule(left === 0, `Not enough free ${item.name} in ${must(tx, "locations", t.locationId).name}: ${fmtQu(t.qty - left, item.uom)} there, ${fmtQu(t.qty, item.uom)} needed.`, base.field);
   });
   return out;
@@ -135,7 +148,7 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   const groups = new Map<string, { in: ProdIn; field: string }>();
   for (const p of parts) {
     const key = `${p.itemId}|${p.lotId}|${p.locationId}|${p.extra}`;
-    const g = groups.get(key) ?? { in: { itemId: p.itemId, lotId: p.lotId, locationId: p.locationId, qty: 0, value: 0, extra: p.extra, draws: [] }, field: p.field };
+    const g = groups.get(key) ?? { in: { itemId: p.itemId, lotId: p.lotId, locationId: p.locationId, qty: 0, kg: 0, value: 0, extra: p.extra, draws: [] }, field: p.field };
     const at = { itemId: p.itemId, lotId: p.lotId, locationId: p.locationId };
     checkFree(tx, p.itemId, p.lotId, must(tx, "locations", p.locationId), g.in.qty + p.qty, orderId, p.field);
     const draws = drawPkgs(tx, ctx, at, p.qty, { pkgIds: p.pkgIds });
@@ -143,6 +156,7 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
     const drawn = draws.reduce((a, d) => a + d.qty, 0);
     drawsOf.set(p.take, { draws: [...had.draws, ...draws], loose: had.loose + p.qty - drawn });
     g.in.qty += p.qty;
+    g.in.kg = (g.in.kg ?? 0) + p.kg;
     g.in.draws.push(...draws);
     groups.set(key, g);
   }
@@ -150,18 +164,20 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
     const at = { itemId: x.itemId, lotId: x.lotId, locationId: x.locationId };
     const value = -postStock(tx, ctx, { ...at, date: job.date, qty: -x.qty, docType: "production", docId: id, reason });
     if (orderId) spendReservation(tx, orderId, at, x.qty);
-    return { ...x, value };
+    // The weight is kept only where it differs from the quantity.
+    const { kg, ...rest } = x;
+    return x.extra || must(tx, "items", x.itemId).uom === "kg" ? { ...rest, value } : { ...rest, kg, value };
   });
 
   /* ---------- weight and value ---------- */
   const main = inputs.filter((x) => !x.extra);
-  const kgIn = main.reduce((a, x) => a + x.qty, 0);
+  const kgIn = main.reduce((a, x) => a + (x.kg ?? x.qty), 0);
   const kgOut = job.makes.reduce((a, m) => a + m.kg, 0);
   const kgWaste = waste.reduce((a, w) => a + w.qty, 0);
   rule(kgIn === kgOut + kgWaste + lossQty, `The weights do not agree: ${kgIn / 1000} kg went in, ${(kgOut + kgWaste + lossQty) / 1000} kg is accounted for.`);
   const worth = main.reduce((a, x) => a + x.value, 0);
   const extras = inputs.reduce((a, x) => (x.extra ? a + x.value : a), 0);
-  const material = kgIn > 0 ? mulDiv(worth, kgOut, kgIn) : 0;
+  const material = kgIn > 0 ? mulDiv(worth, kgOut + (job.keepLoss ? lossQty : 0), kgIn) : 0;
   const byKg = job.makes.map((m) => m.kg);
   // Goods that say what they used carry the cost of exactly that yarn; the rest share by weight.
   const takeWorth = job.takes.map((_, n) =>
@@ -180,7 +196,7 @@ export function postProduction(tx: T, ctx: Ctx, job: Job): Production {
   const outputs: ProdOut[] = job.makes.map((m, n) => {
     const item = must(tx, "items", m.itemId);
     // Warping and sizing give the same yarn back, so its making cost is not added again.
-    const add = main.some((x) => x.itemId === m.itemId) ? 0 : amount(m.qty, makingRate(item));
+    const add = m.rate !== undefined ? amount(m.qty, m.rate) : main.some((x) => x.itemId === m.itemId) ? 0 : amount(m.qty, makingRate(item));
     making += add;
     const value = matShare[n]! + extraShare[n]! + add;
     const at = { itemId: m.itemId, lotId: m.lotId, locationId: m.locationId };
@@ -317,8 +333,8 @@ export function reverseProduction(tx: T, ctx: Ctx, id: string, reason: string): 
   return tx.update("productions", p.id, { status: "reversed", note: p.note ? `${p.note}\n${why}` : why });
 }
 
-export const KIND_NAME: Record<ProdKind, string> = { laydown: "Laydown", cone: "Cone packing", spinwaste: "Spinning waste", warp: "Warping", size: "Sizing", weave: "Cloth doff", fell: "Beam finished", knit: "Knit rolls" };
+export const KIND_NAME: Record<ProdKind, string> = { laydown: "Laydown", cone: "Cone packing", spinwaste: "Spinning waste", warp: "Warping", size: "Sizing", weave: "Cloth doff", fell: "Beam finished", knit: "Knit rolls", dye: "Dyed and finished", cut: "Cutting", pack: "Packing" };
 /** Goods taken out of stock, weight only. */
-export const kgIn = (p: Production): Milli => p.inputs.reduce((a, x) => (x.extra ? a : a + x.qty), 0);
+export const kgIn = (p: Production): Milli => p.inputs.reduce((a, x) => (x.extra ? a : a + (x.kg ?? x.qty)), 0);
 export const kgOut = (p: Production): Milli => p.outputs.reduce((a, x) => a + x.kg, 0);
 export const kgWaste = (p: Production): Milli => p.waste.reduce((a, x) => a + x.qty, 0);

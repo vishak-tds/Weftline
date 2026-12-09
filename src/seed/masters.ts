@@ -68,6 +68,8 @@ export function seedMasters(db: AppDb, ctx: Ctx): (code: string) => string {
   wst("W-HARD-S", "Hard waste, spinning", 72, "spinning", "Hard");
   wst("W-HARD-W", "Hard waste, weaving", 64, "weaving", "Hard");
   wst("W-KNIT", "Knitting waste", 58, "knitting", "Hard");
+  wst("W-CUT", "Cutting waste, cloth bits", 18, "garments", "Cut bits");
+  wst("W-GREJ", "Rejected garments", 40, "garments", "Rejects");
 
   it("yarn", "Y-20KH", "20s combed hosiery", "kg", "5205", 262, 9000, { ne: 20, ply: 1, system: "Combed", blend: "100% cotton", tpi: 16, csp: 2900, use: "Knitting", mixing: "MX-HOS", making: 62 });
   it("yarn", "Y-30KH", "30s combed hosiery", "kg", "5205", 278, 15000, { ne: 30, ply: 1, system: "Combed", blend: "100% cotton", tpi: 19.2, csp: 2850, use: "Knitting", mixing: "MX-HOS", making: 78 });
@@ -100,31 +102,33 @@ export function seedMasters(db: AppDb, ctx: Ctx): (code: string) => string {
   knit("K-FL280", "Fleece 280 GSM", 346, "Fleece", 20, 280, 72, 3.1);
   knit("K-SJO160", "Organic jersey 30s 160 GSM", 358, "Single jersey", 30, 160, 72, 2.8);
 
-  const fin = (code: string, name: string, uom: string, hsn: string, rate: number, greyCode: string, finish: string, widthCm: number, gsm: number, sw: number, sf: number) =>
-    it("finished", code, name, uom, hsn, rate, 8000, { greyCode, finish, widthCm, gsm, shrinkWarp: sw, shrinkWeft: sf });
-  fin("F-POP40-RD", "Poplin 40s, reactive dyed, soft", "m", "5208", 118, "G-POP40", "Reactive dyed", 148, 122, -2.5, -2);
-  fin("F-POP40-BL", "Poplin 40s, bleached", "m", "5208", 102, "G-POP40", "Bleached", 148, 120, -2.5, -2);
-  fin("F-POP60-RD", "Fine poplin 60s, reactive dyed", "m", "5208", 148, "G-POP60", "Reactive dyed", 148, 118, -2, -2);
-  fin("F-CAM60-RP", "Cambric 60s, reactive print", "m", "5208", 132, "G-CAM60", "Reactive print", 147, 92, -3, -2.5);
-  fin("F-OXF40-RD", "Oxford, reactive dyed", "m", "5208", 136, "G-OXF40", "Reactive dyed", 148, 142, -2.5, -2);
-  fin("F-TWL16-VD", "Twill, vat dyed, peach", "m", "5209", 178, "G-TWL16", "Peach", 148, 238, -3, -2);
-  fin("F-SAT60-BL", "Satin 300 TC, bleached", "m", "5208", 246, "G-SAT60", "Bleached", 280, 118, -3, -3);
-  fin("F-DOB80-WF", "Dobby 2/80, wrinkle free", "m", "5208", 226, "G-DOB80", "Wrinkle free", 148, 116, -1.5, -1.5);
-  fin("F-SJ160-RD", "Single jersey 160, dyed", "kg", "6006", 468, "K-SJ160", "Reactive dyed", 180, 160, -5, -5);
-  fin("F-PQ220-RD", "Pique 220, dyed", "kg", "6006", 462, "K-PQ220", "Reactive dyed", 180, 220, -5, -5);
-  fin("F-FL280-RD", "Fleece 280, dyed, brushed", "kg", "6006", 496, "K-FL280", "Peach", 178, 280, -6, -5);
+  // Making cost of finished cloth is the process house's charge per metre or kg: pretreatment, dyeing or printing, finishing.
+  const fin = (code: string, name: string, uom: string, hsn: string, rate: number, greyCode: string, finish: string, widthCm: number, gsm: number, sw: number, sf: number, making: number) =>
+    it("finished", code, name, uom, hsn, rate, 8000, { greyCode, finish, widthCm, gsm, shrinkWarp: sw, shrinkWeft: sf, making });
+  fin("F-POP40-RD", "Poplin 40s, reactive dyed, soft", "m", "5208", 118, "G-POP40", "Reactive dyed", 148, 122, -2.5, -2, 24);
+  fin("F-POP40-BL", "Poplin 40s, bleached", "m", "5208", 102, "G-POP40", "Bleached", 148, 120, -2.5, -2, 14);
+  fin("F-POP60-RD", "Fine poplin 60s, reactive dyed", "m", "5208", 148, "G-POP60", "Reactive dyed", 148, 118, -2, -2, 26);
+  fin("F-CAM60-RP", "Cambric 60s, reactive print", "m", "5208", 132, "G-CAM60", "Reactive print", 147, 92, -3, -2.5, 34);
+  fin("F-OXF40-RD", "Oxford, reactive dyed", "m", "5208", 136, "G-OXF40", "Reactive dyed", 148, 142, -2.5, -2, 26);
+  fin("F-TWL16-VD", "Twill, vat dyed, peach", "m", "5209", 178, "G-TWL16", "Peach", 148, 238, -3, -2, 38);
+  fin("F-SAT60-BL", "Satin 300 TC, bleached", "m", "5208", 246, "G-SAT60", "Bleached", 280, 118, -3, -3, 30);
+  fin("F-DOB80-WF", "Dobby 2/80, wrinkle free", "m", "5208", 226, "G-DOB80", "Wrinkle free", 148, 116, -1.5, -1.5, 32);
+  fin("F-SJ160-RD", "Single jersey 160, dyed", "kg", "6006", 468, "K-SJ160", "Reactive dyed", 180, 160, -5, -5, 86);
+  fin("F-PQ220-RD", "Pique 220, dyed", "kg", "6006", 462, "K-PQ220", "Reactive dyed", 180, 220, -5, -5, 88);
+  fin("F-FL280-RD", "Fleece 280, dyed, brushed", "kg", "6006", 496, "K-FL280", "Peach", 178, 280, -6, -5, 104);
 
-  const sty = (code: string, name: string, hsn: string, rate: number, category: string, fabricCode: string, sizeSet: string, consumption: number, smv: number, season: string) =>
-    it("garment", code, name, "pcs", hsn, rate, 0, { category, fabricCode, sizeSet, consumption, smv, season });
-  sty("ST-1042", "Men's poplin formal shirt", "6205", 512, "Shirt", "F-POP40-RD", "SHIRT", 1.62, 21.5, "SS27");
-  sty("ST-1058", "Men's oxford button-down shirt", "6205", 586, "Shirt", "F-OXF40-RD", "ALPHA", 1.68, 23.8, "SS27");
-  sty("ST-1063", "Men's dobby wrinkle-free shirt", "6205", 742, "Shirt", "F-DOB80-WF", "SHIRT", 1.64, 24.6, "AW27");
-  sty("ST-2011", "Crew neck T-shirt", "6109", 238, "T-shirt", "F-SJ160-RD", "ALPHA", 0.21, 7.4, "SS27");
-  sty("ST-2024", "Pique polo", "6105", 364, "Polo", "F-PQ220-RD", "ALPHA", 0.34, 14.2, "SS27");
-  sty("ST-2050", "Brushed fleece sweatshirt", "6110", 556, "Sweatshirt", "F-FL280-RD", "ALPHA", 0.52, 16.8, "AW27");
-  sty("ST-3007", "Chino trouser", "6203", 648, "Trouser", "F-TWL16-VD", "WAIST", 1.38, 28.4, "SS27");
-  sty("ST-4002", "Printed cambric dress", "6204", 692, "Dress", "F-CAM60-RP", "ALPHA", 2.2, 26, "SS27");
-  sty("ST-9001", "Satin bed set 300 TC", "6302", 1840, "Bed set", "F-SAT60-BL", "BED", 4.6, 18.5, "AW27");
+  // Making cost of a garment is cut, make and trim per piece; trims themselves are costed at packing.
+  const sty = (code: string, name: string, hsn: string, rate: number, category: string, fabricCode: string, sizeSet: string, consumption: number, smv: number, season: string, making: number) =>
+    it("garment", code, name, "pcs", hsn, rate, 0, { category, fabricCode, sizeSet, consumption, smv, season, making });
+  sty("ST-1042", "Men's poplin formal shirt", "6205", 512, "Shirt", "F-POP40-RD", "SHIRT", 1.62, 21.5, "SS27", 78);
+  sty("ST-1058", "Men's oxford button-down shirt", "6205", 586, "Shirt", "F-OXF40-RD", "ALPHA", 1.68, 23.8, "SS27", 84);
+  sty("ST-1063", "Men's dobby wrinkle-free shirt", "6205", 742, "Shirt", "F-DOB80-WF", "SHIRT", 1.64, 24.6, "AW27", 92);
+  sty("ST-2011", "Crew neck T-shirt", "6109", 238, "T-shirt", "F-SJ160-RD", "ALPHA", 0.21, 7.4, "SS27", 26);
+  sty("ST-2024", "Pique polo", "6105", 364, "Polo", "F-PQ220-RD", "ALPHA", 0.34, 14.2, "SS27", 42);
+  sty("ST-2050", "Brushed fleece sweatshirt", "6110", 556, "Sweatshirt", "F-FL280-RD", "ALPHA", 0.52, 16.8, "AW27", 58);
+  sty("ST-3007", "Chino trouser", "6203", 648, "Trouser", "F-TWL16-VD", "WAIST", 1.38, 28.4, "SS27", 96);
+  sty("ST-4002", "Printed cambric dress", "6204", 692, "Dress", "F-CAM60-RP", "ALPHA", 2.2, 26, "SS27", 88);
+  sty("ST-9001", "Satin bed set 300 TC", "6302", 1840, "Bed set", "F-SAT60-BL", "BED", 4.6, 18.5, "AW27", 140);
 
   const dye = (code: string, name: string, rate: number, cls: string, ci: string, strength: number) =>
     it("dye", code, name, "kg", "3204", rate, 200, { dyeClass: cls, ci, strength, zdhc: "Level 3" });

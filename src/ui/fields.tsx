@@ -31,6 +31,10 @@ export function FDate(p: Base<string> & { min?: string; max?: string }) {
     </Field>
   );
 }
+/** A date and a time of day, as the floor writes them. */
+export function FMoment(p: Base<string> & { min?: string; max?: string }) {
+  return <Field {...shell(p)}>{(f) => <input {...f} type="datetime-local" className="input" min={p.min} max={p.max} disabled={p.disabled} value={p.value} onChange={(e) => p.onChange(e.target.value)} />}</Field>;
+}
 export function FNum(p: Base<number | undefined> & { scale?: number; dp?: number; unit?: string }) {
   return <Field {...shell(p)}>{(f) => <NumInput {...f} value={p.value} onChange={p.onChange} scale={p.scale} dp={p.dp} unit={p.unit} disabled={p.disabled} />}</Field>;
 }

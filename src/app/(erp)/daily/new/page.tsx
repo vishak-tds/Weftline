@@ -99,11 +99,11 @@ function Entry({ unit, dept, units, onUnit }: { unit: Unit; dept: Dept; units: U
   const lost = d.stops.reduce((a, s) => a + (s.minutes ?? 0), 0);
   const last = lastOf(d.shift);
   const shifts = free(d.date);
-  const onFloor = dept === "spinning" || dept === "weaving" || dept === "knitting";
+  const onFloor = !!dept;
   const floor = useQuery((r) => (onFloor && d.shift ? shiftFromFloor(r, unit, d.date, d.shift, now) : undefined), [onFloor, unit, d.date, d.shift, now]);
   const fill = () => {
     if (!floor) return;
-    set({ qty: floor.qty, reject: floor.reject, waste: floor.waste, running: floor.running, installed: floor.installed, effBp: floor.effBp, stops: floor.stops.length ? floor.stops.map((x, i) => ({ key: i + 1, ...x })) : [{ key: 1, reasonId: "" }] });
+    set({ qty: floor.qty, reject: floor.reject, waste: floor.waste, running: floor.running, installed: floor.installed, ...(floor.effBp === undefined ? {} : { effBp: floor.effBp }), stops: floor.stops.length ? floor.stops.map((x, i) => ({ key: i + 1, ...x })) : [{ key: 1, reasonId: "" }] });
     toast("good", "Filled from the floor. Check the figures before saving.");
   };
 

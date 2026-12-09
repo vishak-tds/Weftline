@@ -5,11 +5,13 @@ import {
   coverFactor,
   cvPct,
   deltaE76,
+  deltaECmc,
   faultPoints,
   fourPointScore,
   gramsPerMetre,
   knitKgPerHour,
   labToHex,
+  shadeBand,
   loomMetresPerHour,
   loomPicks,
   metresPerKg,
@@ -83,6 +85,31 @@ describe("knits, spinning, inspection, colour", () => {
   });
   it("delta E", () => {
     expect(deltaE76([50, 0, 0], [53, 4, 0])).toBe(5);
+  });
+  // Expected values are worked by hand from the CMC(l:c) equations (Clarke, McDonald and Rigg, 1984).
+  it("CMC 2:1, lightness only", () => {
+    // SL = 0.040975 x 50 / (1 + 0.01765 x 50) = 1.08831; dE = 1 / (2 x SL)
+    expect(deltaECmc([50, 0, 0], [51, 0, 0])).toBeCloseTo(0.459426, 6);
+    // 1:1 counts lightness twice as hard
+    expect(deltaECmc([50, 0, 0], [51, 0, 0], 1, 1)).toBeCloseTo(0.918853, 6);
+    // Below L 16 the lightness weight is fixed at 0.511
+    expect(deltaECmc([10, 0, 0], [11, 0, 0])).toBeCloseTo(0.978474, 6);
+  });
+  it("CMC 2:1, chroma and hue", () => {
+    // A grey standard: SC = 0.638 and F = 0, so one unit of chroma is 1 / 0.638
+    expect(deltaECmc([50, 0, 0], [50, 1, 0])).toBeCloseTo(1.567398, 6);
+    // Hue 180 is in the 164-345 band: T = 0.56 + |0.2 cos 348| = 0.75563; SC = 1.64909; F = 0.99411; SH = 1.24848.
+    // Turning the hue 2 degrees at chroma 20 is a hue difference of 0.69810.
+    expect(deltaECmc([50, -20, 0], [50, -20 * Math.cos(Math.PI / 90), 20 * Math.sin(Math.PI / 90)])).toBeCloseTo(0.559159, 5);
+    expect(deltaECmc([62, 18, -30], [62, 18, -30])).toBe(0);
+    // Weighted on the standard, so the order matters
+    expect(deltaECmc([40, 30, 10], [42, 20, 5])).not.toBeCloseTo(deltaECmc([42, 20, 5], [40, 30, 10]), 3);
+  });
+  it("shade bands, 5-5-5 on the standard", () => {
+    expect(shadeBand([50, 10, -20], [50, 10, -20])).toBe("5-5-5");
+    expect(shadeBand([50, 0, 0], [50.8, 0.4, -0.4])).toBe("7-6-4");
+    expect(shadeBand([50, 0, 0], [50.1, -0.1, 0.15])).toBe("5-5-5");
+    expect(shadeBand([50, 0, 0], [55, -5, 0])).toBe("9-1-5");
   });
   it("shows measured colours on screen (D65 white, black and the sRGB primaries)", () => {
     expect(labToHex([100, 0, 0])).toBe("#ffffff");

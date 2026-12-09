@@ -321,12 +321,15 @@ describe("stock rules", () => {
     expect(free).toBe(milli(4_000));
     fails(() => execute(db, issueStock, { date: TODAY, locationId: at.locationId, purpose: "production", orderId: "", note: "", lines: [{ ...at, qty: free + 1 }] }, as("user_garment")), "held for other orders");
     fails(() => execute(db, reserveStock, { ...at, orderId: o.id, qty: free + 1 }, as("user_stores")), "held for other orders");
+    // The export order's own lays have already used part of its holding; an issue for it uses more.
     const golden = order("BW-27-10442");
+    const was = db.by("reservations", "order", golden.id).find((v) => v.lotId === at.lotId && v.locationId === at.locationId)!;
     execute(db, issueStock, { date: TODAY, locationId: at.locationId, purpose: "production", orderId: golden.id, note: "", lines: [{ ...at, qty: milli(10_000) }] }, as("user_garment"));
-    const held = db.by("reservations", "order", golden.id).find((v) => v.lotId === at.lotId)!;
-    expect(held).toMatchObject({ used: milli(10_000), status: "active" });
+    const held = db.get("reservations", was.id)!;
+    expect(held).toMatchObject({ used: was.used + milli(10_000), status: "active" });
     execute(db, releaseStock, { id: held.id }, as("user_stores"));
-    expect(freeAt(db, at, bal.qty - milli(10_000))).toBe(milli(32_000));
+    const others = db.by("reservations", "item", at.itemId).filter((v) => v.status === "active" && v.lotId === at.lotId && v.locationId === at.locationId).reduce((a, v) => a + v.qty - v.used, 0);
+    expect(freeAt(db, at, bal.qty - milli(10_000))).toBe(bal.qty - milli(10_000) - others);
     checkBooks(db);
   });
   it("moves stock between units through transit, and charges what went missing", () => {
@@ -339,8 +342,16 @@ describe("stock rules", () => {
     expect(db.get("vouchers", done.voucherId)!.lines[0]!.accountId).toBe("acc_exp_stockdiff");
     checkBooks(db);
   });
-  it("will not transfer between companies", () => {
-    fails(() => execute(db, sendTransfer, { date: TODAY, fromId: "loc_prc_fin", toId: "loc_gmt_fab", vehicle: "", note: "", lines: [{ itemId: item("F-POP40-RD").id, lotId: lotCode("FP40-2210").id, qty: milli(10) }] }, as("user_stores")), "a sale and not a transfer");
+  it("delivers to the other company only from a store to a store, at cost, with both books balanced", () => {
+    const line = { itemId: item("F-POP40-RD").id, lotId: lotCode("FP40-2210").id, qty: milli(10) };
+    fails(() => execute(db, sendTransfer, { date: TODAY, fromId: "loc_prc_qc", toId: "loc_gmt_fab", vehicle: "", note: "", lines: [line] }, as("user_stores")), "from a store to a store");
+    const t = execute(db, sendTransfer, { date: TODAY, fromId: "loc_prc_fin", toId: "loc_gmt_fab", vehicle: "", note: "", lines: [line] }, as("user_stores")).out;
+    expect(t.toEntityId).toBeTruthy();
+    const done = execute(db, receiveTransfer, { id: t.id, date: TODAY, received: [milli(10)], note: "" }, as("user_garment")).out;
+    const vouchers = done.voucherId.split(",").map((v) => db.get("vouchers", v)!);
+    expect(vouchers).toHaveLength(2);
+    expect(new Set(vouchers.map((v) => v.entityId)).size).toBe(2);
+    checkBooks(db);
   });
   it("counts, explains and posts differences after approval", () => {
     const c = db.by("stockCounts", "status", "waiting")[0]!;

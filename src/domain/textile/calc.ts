@@ -127,3 +127,47 @@ export function labToHex([L, a, b]: [number, number, number]): string {
     })
     .join("")}`;
 }
+
+/**
+ * CMC l:c colour difference (1984), the one textile shade passing uses (ISO 105-J03 works from it).
+ * `std` is the standard, `bat` the batch; l = 2, c = 1 for acceptability.
+ */
+export function deltaECmc(std: [number, number, number], bat: [number, number, number], l = 2, c = 1): number {
+  const [L1, a1, b1] = std;
+  const [L2, a2, b2] = bat;
+  const C1 = Math.hypot(a1, b1);
+  const C2 = Math.hypot(a2, b2);
+  const dL = L1 - L2;
+  const dC = C1 - C2;
+  const dH2 = Math.max(0, (a1 - a2) ** 2 + (b1 - b2) ** 2 - dC ** 2);
+  const SL = L1 < 16 ? 0.511 : (0.040975 * L1) / (1 + 0.01765 * L1);
+  const SC = (0.0638 * C1) / (1 + 0.0131 * C1) + 0.638;
+  const H1 = ((Math.atan2(b1, a1) * 180) / Math.PI + 360) % 360;
+  const rad = (d: number): number => (d * Math.PI) / 180;
+  const T = H1 >= 164 && H1 <= 345 ? 0.56 + Math.abs(0.2 * Math.cos(rad(H1 + 168))) : 0.36 + Math.abs(0.4 * Math.cos(rad(H1 + 35)));
+  const F = Math.sqrt(C1 ** 4 / (C1 ** 4 + 1900));
+  const SH = SC * (F * T + 1 - F);
+  return Math.sqrt((dL / (l * SL)) ** 2 + (dC / (c * SC)) ** 2 + dH2 / SH ** 2);
+}
+/** Which way a batch is off its standard, in words a dyer uses. */
+export function shadeWords(std: [number, number, number], bat: [number, number, number]): string[] {
+  const out: string[] = [];
+  const dL = bat[0] - std[0];
+  const C1 = Math.hypot(std[1], std[2]);
+  const C2 = Math.hypot(bat[1], bat[2]);
+  if (Math.abs(dL) >= 0.3) out.push(dL > 0 ? "lighter" : "darker");
+  if (Math.abs(C2 - C1) >= 0.3) out.push(C2 > C1 ? "brighter" : "duller");
+  const da = bat[1] - std[1];
+  const db = bat[2] - std[2];
+  if (Math.abs(da) >= 0.3) out.push(da > 0 ? "redder" : "greener");
+  if (Math.abs(db) >= 0.3) out.push(db > 0 ? "yellower" : "bluer");
+  return out.length ? out : ["on shade"];
+}
+/**
+ * Shade band in the 5-5-5 way: lightness, red-green and yellow-blue each put in steps from the standard,
+ * 5 being on it. Rolls with the same band can be cut into one garment.
+ */
+export function shadeBand(std: [number, number, number], bat: [number, number, number], step = 0.4): string {
+  const digit = (d: number): number => Math.min(9, Math.max(1, 5 + Math.round(d / step)));
+  return `${digit(bat[0] - std[0])}-${digit(bat[1] - std[1])}-${digit(bat[2] - std[2])}`;
+}

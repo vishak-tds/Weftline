@@ -26,6 +26,8 @@ Order 360 (cover by material, samples, buying), weave and peg plan editor, offer
 
 Milestone 3: laydown planner (bales chosen and their spread against the mixing's limits), live loom shed (a wall of looms, each with its state in a letter and words as well as colour, and lists of the longest stops and beams running out), four-point roll strip (each fault where it lies on the roll, taller for more points, with the points listed), production overview. Each floor has its own header tint: raw cotton for spinning, indigo for weaving, peacock for knitting.
 
+Milestone 4: shade panel (each check a mark on a ΔE scale with the pass and strip lines, its shape saying the result as well as its colour; a red-green by yellow-blue plot of which way each batch is off; bands made), machine plan (a bar for each batch on each machine, hour by hour), batch card (route steps as a progress line with time and machine), bundle board (a column for each stage, bundles chosen and moved together), hourly board (line by hour, each cell the pieces made and the share of its target in figures, so colour is never the only sign), line balance (people per operation against the pace), four-point map (each fault where it lies across and along the roll). Processing is tinted madder and garments aubergine; quality keeps the group tint because it works across every floor. Marks in these charts take focus one by one and read out their values; the chart around them is a labelled group, not one picture.
+
 ## Floor app
 Phone first, one task per screen, tiles at least 60 px tall, few words. The unit, shift and time sit in the header. A wide window shows the same screens centred. Error messages say what to do ("Your place is not known. Say why.").
 

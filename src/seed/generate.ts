@@ -5,6 +5,7 @@ import { execute, type AppDb, type Ctx } from "@/domain/core";
 import { EFF_FLOOR, postDailyReport } from "@/domain/daily";
 import { hash, rng } from "./random";
 import { floorDay } from "./floor";
+import { finishDay } from "./finish";
 import { supplyDay } from "./supply";
 
 export { rng };
@@ -28,8 +29,8 @@ const PLAN: Record<Dept, Plan> = {
   spinning: { unitId: "unit_spn", userId: "user_spin", shifts: ["A", "B", "C"], installed: 21, perMachine: 142, eff: 91.5, reject: 0.9, waste: 1.4, kwh: 3.85, people: 96, stops: [["SPI-END", 34], ["SPI-DOFF", 26], ["SPI-LAP", 12], ["SPI-RVG", 10], ["SPI-MEC", 12], ["SPI-PWR", 6]] },
   weaving: { unitId: "unit_wvg", userId: "user_weave", shifts: ["A", "B", "C"], installed: 120, perMachine: 118, eff: 89.6, reject: 1.7, waste: 0.8, kwh: 0.42, people: 88, stops: [["WEA-WRP", 32], ["WEA-WFT", 24], ["WEA-BMC", 20], ["WEA-NOB", 8], ["WEA-MEC", 12], ["WEA-PWR", 4]] },
   knitting: { unitId: "unit_knt", userId: "user_knit", shifts: ["A", "B", "C"], installed: 28, perMachine: 92, eff: 83.4, reject: 1.9, waste: 0.9, kwh: 0.62, people: 34, stops: [["KNI-YRN", 36], ["KNI-NDL", 22], ["KNI-QLT", 24], ["KNI-NOY", 12], ["KNI-PWR", 6]] },
-  processing: { unitId: "unit_prc", userId: "user_process", shifts: ["A", "B", "C"], installed: 14, perMachine: 2420, eff: 79.2, reject: 2.8, waste: 0.6, kwh: 0.26, people: 92, stops: [["PRO-SHD", 28], ["PRO-NOF", 18], ["PRO-STM", 14], ["PRO-CLN", 26], ["PRO-MEC", 14]] },
-  garments: { unitId: "unit_gmt", userId: "user_garment", shifts: ["G"], installed: 18, perMachine: 600, eff: 61.5, reject: 2.1, waste: 1.1, kwh: 0.36, people: 640, stops: [["GAR-FED", 26], ["GAR-STY", 24], ["GAR-ABS", 22], ["GAR-MEC", 10], ["GAR-QLT", 18]] },
+  processing: { unitId: "unit_prc", userId: "user_process", shifts: ["A", "B", "C"], installed: 14, perMachine: 170, eff: 79.2, reject: 2.8, waste: 0.6, kwh: 0.26, people: 92, stops: [["PRO-SHD", 28], ["PRO-NOF", 18], ["PRO-STM", 14], ["PRO-CLN", 26], ["PRO-MEC", 14]] },
+  garments: { unitId: "unit_gmt", userId: "user_garment", shifts: ["G"], installed: 18, perMachine: 330, eff: 61.5, reject: 2.1, waste: 1.1, kwh: 0.36, people: 640, stops: [["GAR-FED", 26], ["GAR-STY", 24], ["GAR-ABS", 22], ["GAR-MEC", 10], ["GAR-QLT", 18]] },
 };
 
 /** Diwali 2026 falls on 8 November; the mills close around it. */
@@ -123,6 +124,7 @@ export function advanceDay(db: AppDb): { from: Day; to: Day; posted: number } {
   const next = addDays(today, 1);
   const posted = runDay(db, today, { today: next });
   floorDay(db, today, { auto: false });
+  finishDay(db, today, { auto: false });
   supplyDay(db, next, { auto: false });
   db.tx((tx) => {
     tx.put("settings", { id: "demo.today", value: next });

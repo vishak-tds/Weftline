@@ -4,7 +4,10 @@ import { DEPT_INFO, type Dept } from "@/config/modules";
 import type { R } from "../core";
 import type { Alert } from "../daily";
 import type { Machine, Production, Punch, Unit } from "../schema";
+import { rejOf } from "../garments/commands";
+import { lineRows } from "../garments/queries";
 import { couldMake, programmeRow, programmeRows, yarnNeeds, type ProgrammeRow } from "../knitting/queries";
+import { batchesOf } from "../processing/queries";
 import { OPEN_MAX_MIN, SHIFT_START, minutesBetween } from "../production/shift";
 import { inspectionsIn, openBreakdowns, openChecks, openStops, rollsWaiting } from "../production/queries";
 import { isLoom, loomRows, runningOut } from "../weaving/queries";
@@ -138,7 +141,8 @@ export interface FloorShift {
   waste: Milli;
   running: number;
   installed: number;
-  effBp: BasisPoints;
+  /** Left out where the floor entries cannot give it. */
+  effBp?: BasisPoints;
   stops: { reasonId: string; minutes: number }[];
   /** What the figures came from, in plain words. */
   from: string[];
@@ -148,13 +152,14 @@ export function shiftFromFloor(r: R, unit: Unit, date: Day, shift: string, now: 
   const dept = unit.dept as Dept;
   const machines = r.by("machines", "unit", unit.id).filter((m) => m.active && m.dept === dept);
   const made = r.by("productions", "date", `${dept}|${date}`).filter((p) => p.unitId === unit.id && p.shift === shift && p.status === "posted");
-  const waste = made.reduce((a, p) => a + p.waste.reduce((b, w) => b + w.qty, 0), 0);
+  let waste = made.reduce((a, p) => a + p.waste.reduce((b, w) => b + w.qty, 0), 0);
   const checked = r.by("inspections", "date", `${dept}|${date}`).filter((i) => i.unitId === unit.id && i.shift === shift);
   const reject = checked.filter((i) => i.grade === "C").reduce((a, i) => a + i.qty, 0);
   const from: string[] = [];
   let qty = 0;
+  let reject2 = 0;
   let running = 0;
-  let effBp = 0;
+  let effBp: number | undefined = 0;
   let installed = machines.length;
   if (dept === "spinning") {
     const ring = r.by("processes", "dept", "spinning").find((p) => p.code === "RING");
@@ -192,6 +197,39 @@ export function shiftFromFloor(r: R, unit: Unit, date: Day, shift: string, now: 
     running = [...byMachine.values()].filter((q) => q > 0).length;
     effBp = could ? ratioBp([...byMachine.values()].reduce((a, q) => a + q, 0), could) : 0;
     if (knit.length) from.push(`${plural(knit.length, "roll entry", "roll entries")}`);
+  } else if (dept === "processing") {
+    // Metres finished; knit batches finish in kilograms and are named but not added in.
+    const dyed = made.filter((p) => p.kind === "dye");
+    let kg = 0;
+    for (const o of dyed.flatMap((p) => p.outputs)) {
+      if (r.get("items", o.itemId)?.uom === "m") qty += o.qty;
+      else kg += o.qty;
+    }
+    const start = `${date}T${SHIFT_START[shift] ?? "06:00"}`;
+    const end = shiftMoment(start, 8 * 60);
+    const used = new Set(batchesOf(r, unit.id).flatMap((b) => b.stages.filter((x) => x.machineId && x.at >= start && x.at < end).map((x) => x.machineId)));
+    running = used.size;
+    effBp = undefined;
+    if (dyed.length) from.push(`${plural(dyed.length, "batch", "batches")} finished${kg ? `, with ${fmtQu(kg, "kg")} of knit left out of the metres` : ""}`);
+    if (used.size) from.push(`steps on ${plural(used.size, "machine")}`);
+  } else if (dept === "garments") {
+    // Pieces packed this shift. Sewing lines work one shift, so their hours count in the first.
+    const packed = made.filter((p) => p.kind === "pack");
+    qty = packed.reduce((a, p) => a + p.outputs.reduce((b, o) => b + o.qty, 0), 0);
+    waste = 0;
+    effBp = undefined;
+    if (packed.length) from.push(`${plural(packed.length, "packing entry", "packing entries")}`);
+    if (shift === unit.shifts[0]) {
+      const lines = lineRows(r, unit.id, date, now).filter((l) => l.day && l.made > 0);
+      installed = machines.length;
+      running = lines.length;
+      const smvMade = lines.reduce((a, l) => a + l.made * l.smv, 0);
+      const minutes = lines.reduce((a, l) => a + (l.effBp ? (l.made * l.smv) / l.effBp : 0), 0);
+      if (minutes) effBp = Math.round(smvMade / minutes);
+      const ids = new Set(r.by("locations", "unit", unit.id).map((l) => l.id));
+      reject2 = r.by("pkgs", "kind", "bundle").filter((k) => ids.has(k.locationId) && String(k.attrs.checked ?? "").slice(0, 10) === date).reduce((a, k) => a + rejOf(k), 0) * 1000;
+      if (lines.length) from.push(`hourly output for ${plural(lines.length, "line")}`);
+    }
   }
   const end = shiftMoment(`${date}T${SHIFT_START[shift] ?? "06:00"}`, 8 * 60);
   const lost = new Map<string, number>();
@@ -202,6 +240,6 @@ export function shiftFromFloor(r: R, unit: Unit, date: Day, shift: string, now: 
   }
   if (lost.size) from.push(`${plural(lost.size, "stop reason")}`);
   if (checked.length) from.push(`${plural(checked.length, "roll")} inspected`);
-  if (!qty && !lost.size) return undefined;
-  return { qty, reject, waste, running, installed, effBp, stops: [...lost].map(([reasonId, minutes]) => ({ reasonId, minutes })).sort((a, b) => b.minutes - a.minutes), from };
+  if (!qty && !lost.size && !running) return undefined;
+  return { qty, reject: reject + reject2, waste, running, installed, effBp, stops: [...lost].map(([reasonId, minutes]) => ({ reasonId, minutes })).sort((a, b) => b.minutes - a.minutes), from };
 }

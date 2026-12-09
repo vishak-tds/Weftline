@@ -88,11 +88,11 @@ interface Use {
 const DYEHOUSE: [string, number][] = [["D-RB222", 18], ["D-RR195", 20], ["D-RY145", 22], ["D-RBK5", 44], ["D-RB19", 9], ["D-VB1", 24], ["C-NAOH", 720], ["C-H2O2", 480], ["C-SODA", 880], ["C-GLAUB", 1400], ["C-SOFT", 250], ["C-WET", 180]];
 const TRIMS: [string, number][] = [["T-BTN18", 36_000], ["T-THR120", 150], ["T-LBLM", 7_200], ["T-LBLC", 7_600], ["T-ZIP7", 1_500], ["P-CTN5", 360], ["P-POLY", 8_200], ["T-TAG", 3_000], ["T-FUSE", 210], ["T-BTN16", 2_600]];
 const USES: Use[] = [
-  { day: 1, locationId: "loc_prc_dye", userId: "user_process", purpose: "production", items: DYEHOUSE },
-  { day: 4, locationId: "loc_prc_dye", userId: "user_process", purpose: "production", items: [...DYEHOUSE, ["C-SEQ", 160], ["C-RESIN", 190], ["C-FIX", 140], ["D-RO122", 8], ["D-VG1", 4], ["D-PB15", 6]] },
+  { day: 1, locationId: "loc_prc_dye", userId: "user_process", purpose: "production", items: DYEHOUSE, until: "2026-11-23" },
+  { day: 4, locationId: "loc_prc_dye", userId: "user_process", purpose: "production", items: [...DYEHOUSE, ["C-SEQ", 160], ["C-RESIN", 190], ["C-FIX", 140], ["D-RO122", 8], ["D-VG1", 4], ["D-PB15", 6]], until: "2026-11-23" },
   { day: 2, locationId: "loc_wvg_stores", userId: "user_weave", purpose: "production", items: [["S-STARCH", 620], ["S-PVA", 180]], until: "2026-11-20" },
-  { day: 2, locationId: "loc_gmt_trim", userId: "user_garment", purpose: "production", items: TRIMS },
-  { day: 5, locationId: "loc_gmt_trim", userId: "user_garment", purpose: "production", items: TRIMS },
+  { day: 2, locationId: "loc_gmt_trim", userId: "user_garment", purpose: "production", items: TRIMS, until: "2026-11-23" },
+  { day: 5, locationId: "loc_gmt_trim", userId: "user_garment", purpose: "production", items: TRIMS, until: "2026-11-23" },
   { day: 3, locationId: "loc_spn_stores", userId: "user_spin", purpose: "production", items: [["P-CONE", 9_400]], until: "2026-11-24" },
   { day: 6, locationId: "loc_spn_stores", userId: "user_spin", purpose: "maintenance", items: [["SP-TRV", 9_200], ["SP-TAPE", 52]] },
   { day: 6, locationId: "loc_wvg_stores", userId: "user_weave", purpose: "maintenance", items: [["SP-HEALD", 4_300], ["SP-REED", 2], ["SP-NOZ", 17]] },

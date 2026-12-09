@@ -12,6 +12,7 @@ import { approvalsFor, cashPosition, groupSummary, stockByStage } from "@/domain
 import { orderAlerts } from "@/domain/sales/alerts";
 import { supplyAlerts } from "@/domain/procurement/alerts";
 import type { User } from "@/domain/schema";
+import { FINISH, FINISH_FIRST } from "./finish";
 import { FLOOR } from "./floor";
 import { TRADE } from "./trade";
 import type { Answer, Ask, Intent } from "./types";
@@ -33,8 +34,10 @@ function deptIn(text: string): Dept | undefined {
 }
 
 export const INTENTS: Intent[] = [
+  ...FINISH_FIRST,
   ...TRADE,
   ...FLOOR,
+  ...FINISH,
   {
     id: "stock-item",
     example: "How much 40s combed yarn do we have?",

@@ -30,6 +30,18 @@ const MAP = {
   check: { open: ["warn", "Open"], closed: ["good", "Closed"] },
   machine: { running: ["good", "Running"], stopped: ["bad", "Stopped"], maintenance: ["warn", "Maintenance"] },
   pkg: { open: ["good", "In stock"], used: ["plain", "Used"], shipped: ["plain", "Shipped"] },
+  batch: { planned: ["plain", "Planned"], running: ["info", "On the floor"], done: ["good", "Finished"], cancelled: ["bad", "Cancelled"] },
+  recipe: { draft: ["warn", "Draft"], approved: ["good", "Approved"], retired: ["plain", "Retired"] },
+  shade: { pass: ["good", "Passed"], add: ["warn", "Top-up"], strip: ["bad", "Strip and redye"] },
+  lay: { planned: ["info", "Planned"], cut: ["good", "Cut"], cancelled: ["bad", "Cancelled"] },
+  bundle: { cut: ["plain", "Cut, waiting"], line: ["info", "On the line"], sewn: ["warn", "Sewn, to check"], checked: ["good", "Checked"], packed: ["plain", "Packed"] },
+  lineplan: { running: ["info", "Running"], done: ["plain", "Finished"] },
+  result: { pass: ["good", "Passed"], fail: ["bad", "Failed"], hold: ["warn", "On hold"] },
+  ncr: { open: ["bad", "Open"], action: ["warn", "Being put right"], verify: ["info", "To be checked"], closed: ["good", "Closed"] },
+  hold: { held: ["warn", "On hold"], released: ["good", "Released"], rejected: ["bad", "Rejected"] },
+  complaint: { open: ["bad", "Open"], investigating: ["warn", "Looking into it"], answered: ["info", "Answered"], closed: ["good", "Closed"] },
+  cert: { valid: ["good", "Valid"], soon: ["warn", "Ends soon"], ended: ["bad", "Ended"] },
+  severity: { minor: ["plain", "Minor"], major: ["warn", "Major"], critical: ["bad", "Critical"] },
 } as const satisfies Record<string, Record<string, readonly [Tone, string]>>;
 
 export type StatusOf = keyof typeof MAP;

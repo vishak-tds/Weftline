@@ -9,6 +9,8 @@ import { fmtMoney0, fmtPct, fmtQ, fmtQu, ratioBp, type Milli } from "@/engine/nu
 import { inScope } from "@/domain/core";
 import { PKG_NAME } from "@/domain/inventory/packages";
 import { undoKnitting } from "@/domain/knitting/commands";
+import { undoProcessing } from "@/domain/processing/commands";
+import { undoGarments } from "@/domain/garments/commands";
 import { KIND_NAME, kgIn, kgOut, kgWaste } from "@/domain/production/post";
 import { canUndo } from "@/domain/production/queries";
 import { shiftAt } from "@/domain/production/shift";
@@ -123,7 +125,7 @@ export function useEntries(depts: readonly Dept[], kinds: readonly ProdKind[]): 
     [tenant.id, depts.join(), kinds.join()],
   );
 }
-export function EntryList({ depts, kinds, onOpen, actions, search = "Search entries", module }: { depts: readonly Dept[]; kinds: readonly ProdKind[]; onOpen: (id: string) => void; actions?: ReactNode; search?: string; module: "daily" | "spinning" | "weaving" | "knitting" }) {
+export function EntryList({ depts, kinds, onOpen, actions, search = "Search entries", module }: { depts: readonly Dept[]; kinds: readonly ProdKind[]; onOpen: (id: string) => void; actions?: ReactNode; search?: string; module: "daily" | "spinning" | "weaving" | "knitting" | "processing" | "garments" }) {
   const can = useCan();
   const { today } = useMe();
   const rows = useEntries(depts, kinds);
@@ -161,7 +163,7 @@ export function EntryDrawer({ id, onClose, extra }: { id: string; onClose: () =>
     </Drawer>
   );
 }
-const UNDO = { spinning: undoSpinning, weaving: undoWeaving, knitting: undoKnitting } as const;
+const UNDO = { spinning: undoSpinning, weaving: undoWeaving, knitting: undoKnitting, processing: undoProcessing, garments: undoGarments } as const;
 function EntryView({ p, extra }: { p: Production; extra?: ReactNode }) {
   const can = useCan();
   const run = useRun();
@@ -231,7 +233,7 @@ function EntryView({ p, extra }: { p: Production; extra?: ReactNode }) {
       </Section>
       {x.outs.length > 0 && (
         <Section title="Came out">
-          <Lines label="Came out" head={["Goods", "Lot", "To", "Quantity", "Rate", "Value"]} right={[3, 4, 5]} rows={x.outs.map((o, n) => ({ key: String(n), note: o.uom === "kg" ? undefined : `${fmtQu(o.kg, "kg")} of yarn`, cells: [o.name, o.lot, o.place, fmtQu(o.qty, o.uom), o.qty ? `₹${((o.value / o.qty) * 10).toFixed(2)}` : "–", fmtMoney0(o.value)] }))} />
+          <Lines label="Came out" head={["Goods", "Lot", "To", "Quantity", "Rate", "Value"]} right={[3, 4, 5]} rows={x.outs.map((o, n) => ({ key: String(n), note: o.uom === "kg" ? undefined : `${fmtQu(o.kg, "kg")} by weight`, cells: [o.name, o.lot, o.place, fmtQu(o.qty, o.uom), o.qty ? `₹${((o.value / o.qty) * 10).toFixed(2)}` : "–", fmtMoney0(o.value)] }))} />
         </Section>
       )}
       {x.waste.length > 0 && (

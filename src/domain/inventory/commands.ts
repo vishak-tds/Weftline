@@ -37,6 +37,36 @@ export function spendReservation(tx: T, orderId: string, at: { itemId: string; l
     tx.update("reservations", v.id, { used: v.used + n, status: v.used + n === v.qty ? "used" : "active" });
   }
 }
+/**
+ * Takes orders' claims off goods that have to leave their place for a reason that outranks the order, such as a
+ * quality hold. The latest claims go first. Returns what each order lost, so it can be given back.
+ */
+export function takeClaims(tx: T, at: { itemId: string; lotId: string; locationId: string }, need: Milli): { orderId: string; qty: Milli }[] {
+  const out: { orderId: string; qty: Milli }[] = [];
+  let left = need;
+  const claims = tx
+    .by("reservations", "item", at.itemId)
+    .filter((v) => v.lotId === at.lotId && v.locationId === at.locationId && openRes(v) > 0)
+    .sort((a, b) => (a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1));
+  for (const v of claims) {
+    if (left <= 0) break;
+    const n = Math.min(openRes(v), left);
+    const qty = v.qty - n;
+    tx.update("reservations", v.id, { qty, status: qty > v.used ? "active" : v.used > 0 ? "used" : "released" });
+    out.push({ orderId: v.orderId, qty: n });
+    left -= n;
+  }
+  return out;
+}
+/** Gives orders back the claims taken from them, at the place the goods have returned to. Closed orders get nothing back. */
+export function giveClaims(tx: T, ctx: Ctx, at: { itemId: string; lotId: string; locationId: string }, claims: { orderId: string; qty: Milli }[], date: string): void {
+  for (const c of claims) {
+    if (tx.get("salesOrders", c.orderId)?.status !== "confirmed") continue;
+    const same = tx.by("reservations", "order", c.orderId).find((v) => v.status === "active" && v.itemId === at.itemId && v.lotId === at.lotId && v.locationId === at.locationId);
+    if (same) tx.update("reservations", same.id, { qty: same.qty + c.qty });
+    else tx.insert("reservations", { ...at, id: newId(tx, "res"), tenantId: ctx.tenantId, date, orderId: c.orderId, qty: c.qty, used: 0, status: "active", by: ctx.userId });
+  }
+}
 /** Adds up values per inventory account, so one voucher line covers a whole document. */
 export function byAccount(r: R, lines: { itemId: string; value: Paise }[]): Map<string, Paise> {
   const m = new Map<string, Paise>();
@@ -125,12 +155,14 @@ export const sendTransfer = command({
     const to = place(tx, ctx, i.toId, "toId");
     rule(from.loc.id !== to.loc.id, "Choose two different locations.", "toId");
     rule(from.loc.kind !== "transit" && to.loc.kind !== "transit", "Goods in transit are moved by receiving the transfer.", "fromId");
-    rule(from.unit.entityId === to.unit.entityId, "These units belong to different companies, so this is a sale and not a transfer.", "toId");
+    // Between the group's two companies goods go at cost; the sale invoice and its GST come with finance.
+    const across = from.unit.entityId !== to.unit.entityId;
+    rule(!across || (from.loc.kind === "store" && to.loc.kind === "store"), "Goods go to the other company from a store to a store.", "toId");
     requireUnit(tx, ctx, from.unit.id);
     notFuture(i.date, ctx);
     checkPeriod(tx, from.unit.entityId, i.date);
     noRepeats(i.lines);
-    const same = from.unit.id === to.unit.id;
+    const same = from.unit.id === to.unit.id && !across;
     const target = same ? to.loc : transitOf(tx, ctx);
     const id = newId(tx, "trf");
     const number = groupNumber(tx, ctx, "transfer", i.date);
@@ -143,9 +175,9 @@ export const sendTransfer = command({
       postStock(tx, ctx, { ...at, locationId: target.id, date: i.date, qty: l.qty, value, docType: "transfer", docId: id, reason });
       return { itemId: l.itemId, lotId: l.lotId, qty: l.qty, value, pkgIds, received: same ? l.qty : undefined };
     });
-    return tx.insert("transfers", { id, tenantId: ctx.tenantId, number, date: i.date, entityId: from.unit.entityId, fromId: from.loc.id, toId: to.loc.id, lines, vehicle: i.vehicle, status: same ? "received" : "sent", receivedOn: same ? i.date : "", voucherId: "", note: i.note, by: ctx.userId });
+    return tx.insert("transfers", { id, tenantId: ctx.tenantId, number, date: i.date, entityId: from.unit.entityId, ...(across ? { toEntityId: to.unit.entityId } : {}), fromId: from.loc.id, toId: to.loc.id, lines, vehicle: i.vehicle, status: same ? "received" : "sent", receivedOn: same ? i.date : "", voucherId: "", note: i.note, by: ctx.userId });
   },
-  summary: (_i, o) => `Transfer ${o.number} ${o.status === "sent" ? "sent" : "moved"}`,
+  summary: (_i, o) => `${o.toEntityId ? "Delivery" : "Transfer"} ${o.number} ${o.status === "sent" ? "sent" : "moved"}`,
   ref: (_i, o) => o.id,
 });
 
@@ -178,6 +210,7 @@ export const receiveTransfer = command({
     rule(i.received.length === t.lines.length, "Enter what arrived on every line.");
     const transit = transitOf(tx, ctx);
     const lost: { itemId: string; value: Paise }[] = [];
+    const arrived: { itemId: string; value: Paise }[] = [];
     const lines = t.lines.map((l, n) => {
       const got = i.received[n]!;
       rule(got <= l.qty, `Line ${n + 1}: more arrived than was sent.`, `received.${n}`);
@@ -188,6 +221,7 @@ export const receiveTransfer = command({
         drawPkgs(tx, ctx, at, got, { pkgIds: enough(tx, l.pkgIds ?? [], got), moveTo: to.loc.id });
         const value = -postStock(tx, ctx, { ...at, date: i.date, qty: -got, docType: "transfer", docId: t.id, reason: `Transfer ${t.number} arrived` });
         postStock(tx, ctx, { ...at, locationId: to.loc.id, date: i.date, qty: got, value, docType: "transfer", docId: t.id, reason: `Transfer ${t.number} arrived` });
+        arrived.push({ itemId: l.itemId, value });
       }
       if (short > 0) {
         rule(i.note.trim() !== "", "Say why the quantity is short.", "note");
@@ -197,15 +231,34 @@ export const receiveTransfer = command({
       return { ...l, received: got };
     });
     const worth = lost.reduce((a, l) => a + l.value, 0);
-    const voucherId =
+    // The sender bears what was lost on the road.
+    const sender = must(tx, "units", must(tx, "locations", t.fromId).unitId);
+    let voucherId =
       worth > 0
-        ? postVoucher(tx, ctx, { entityId: t.entityId, unitId: to.unit.id, type: "stock", date: i.date, narration: `Short on transfer ${t.number}: ${i.note.trim()}`, refType: "transfer", refId: t.id, lines: [{ account: "exp.stockdiff", dr: worth }, ...[...byAccount(tx, lost)].map(([account, cr]) => ({ account, cr }))] })
+        ? postVoucher(tx, ctx, { entityId: t.entityId, unitId: t.toEntityId ? sender.id : to.unit.id, type: "stock", date: i.date, narration: `Short on transfer ${t.number}: ${i.note.trim()}`, refType: "transfer", refId: t.id, lines: [{ account: "exp.stockdiff", dr: worth }, ...[...byAccount(tx, lost)].map(([account, cr]) => ({ account, cr }))] })
         : "";
+    if (t.toEntityId) voucherId = [voucherId, ...handOver(tx, ctx, t, sender, to.unit, i.date, arrived)].filter(Boolean).join(",");
     return tx.update("transfers", t.id, { lines, status: "received", receivedOn: i.date, voucherId, note: [t.note, i.note.trim()].filter(Boolean).join("\n") });
   },
   summary: (_i, o) => `Transfer ${o.number} received`,
   ref: (i) => i.id,
 });
+
+/**
+ * Goods that reach the other company change hands at cost: the sender's stock becomes money owed by the
+ * other company, and the receiver's stock is money it owes. Both books balance and the group nets to nil.
+ */
+function handOver(tx: T, ctx: Ctx, t: Transfer, from: Unit, to: Unit, date: string, arrived: { itemId: string; value: Paise }[]): string[] {
+  const worth = arrived.reduce((a, l) => a + l.value, 0);
+  if (worth === 0) return [];
+  checkPeriod(tx, to.entityId, date);
+  const stock = [...byAccount(tx, arrived)];
+  const narration = `Delivery ${t.number} to ${must(tx, "entities", to.entityId).name}, at cost. The sale invoice comes with finance.`;
+  return [
+    postVoucher(tx, ctx, { entityId: from.entityId, unitId: from.id, type: "stock", date, narration, refType: "transfer", refId: t.id, lines: [{ account: "intercompany", dr: worth }, ...stock.map(([account, cr]) => ({ account, cr }))] }),
+    postVoucher(tx, ctx, { entityId: to.entityId, unitId: to.id, type: "stock", date, narration, refType: "transfer", refId: t.id, lines: [...stock.map(([account, dr]) => ({ account, dr })), { account: "intercompany", cr: worth }] }),
+  ];
+}
 
 /* ---------- reservations ---------- */
 export const reserveStock = command({

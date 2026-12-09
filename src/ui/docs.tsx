@@ -34,6 +34,10 @@ export function docRef(r: R, type: string, id: string): DocRef {
       const x = r.get("inspections", id);
       return { label: x?.number ?? "", href: `/${x?.dept ?? "weaving"}/inspection?id=${id}` };
     }
+    case "batch":
+      return { label: r.get("procBatches", id)?.number ?? "", href: `/processing/batches?id=${id}` };
+    case "hold":
+      return { label: r.get("holds", id)?.number ?? "", href: `/quality/holds?id=${id}` };
     case "opening":
       return { label: "Opening stock", href: "" };
     case "daily":

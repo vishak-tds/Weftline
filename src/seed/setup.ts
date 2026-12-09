@@ -24,7 +24,7 @@ const perms = (base: Action[], over: Partial<Record<ModuleId, Action[]>>): Perms
   ...over,
 });
 
-const floor = (dept: "spinning" | "weaving" | "knitting"): Perms => ({ overview: ["view"], daily: ["view", "create"], floor: work, [dept]: ["view", "create"], inventory: ["view", "create"], quality: ["view"] });
+const floor = (dept: "spinning" | "weaving" | "knitting" | "processing" | "garments"): Perms => ({ overview: ["view"], daily: ["view", "create"], floor: work, [dept]: ["view", "create"], inventory: ["view", "create"], quality: ["view", "create"] });
 
 const ROLES: [string, string, string, string, Perms][] = [
   ["role_md", "Managing director", "Sees everything, approves, does not post entries.", "/hub/group", everything(boss)],
@@ -44,6 +44,8 @@ const ROLES: [string, string, string, string, Perms][] = [
   ["role_floor_spn", "Spinning supervisor", "Runs a spinning shift from a phone.", "/floor", floor("spinning")],
   ["role_floor_wvg", "Weaving supervisor", "Runs a loom shed shift from a phone.", "/floor", floor("weaving")],
   ["role_floor_knt", "Knitting supervisor", "Runs a knitting shift from a phone.", "/floor", floor("knitting")],
+  ["role_floor_prc", "Processing supervisor", "Runs a process house shift from a phone.", "/floor", floor("processing")],
+  ["role_floor_gmt", "Line supervisor", "Runs sewing lines and the hourly board from a phone.", "/floor", floor("garments")],
 ];
 
 const USERS: [string, string, string, string, string, string[]][] = [
@@ -65,6 +67,8 @@ const USERS: [string, string, string, string, string, string[]][] = [
   ["user_floor_wvg", "Arjun Das", "Shift Supervisor, Weaving", "role_floor_wvg", "arjun", ["unit_wvg"]],
   ["user_floor_wvg2", "Kavitha Raj", "Grey Inspector, Weaving", "role_floor_wvg", "kavitha", ["unit_wvg"]],
   ["user_floor_knt", "Bala Subramani", "Shift Supervisor, Knitting", "role_floor_knt", "bala", ["unit_knt"]],
+  ["user_floor_prc", "Dhaval Solanki", "Shift Supervisor, Processing", "role_floor_prc", "dhaval", ["unit_prc"]],
+  ["user_floor_gmt", "Anitha Selvam", "Line Supervisor, Garments", "role_floor_gmt", "anitha", ["unit_gmt"]],
 ];
 
 /** Identity numbers are placeholders that cannot belong to a real taxpayer. */
@@ -94,6 +98,7 @@ const LOCATIONS: [string, string, string, string, Location["kind"], Location["us
   ["loc_spn_wip", "SPN-WIP", "Spinning floor", "unit_spn", "wip", "floor"],
   ["loc_spn_stores", "SPN-STR", "Spinning stores", "unit_spn", "store", "stores"],
   ["loc_spn_waste", "SPN-WST", "Spinning waste yard", "unit_spn", "store", "waste"],
+  ["loc_spn_hold", "SPN-HOLD", "Spinning quality hold", "unit_spn", "qc", "hold"],
   ["loc_wvg_yarn", "WVG-YARN", "Weaving yarn store", "unit_wvg", "store", "yarn"],
   ["loc_wvg_wip", "WVG-WIP", "Loom shed", "unit_wvg", "wip", "floor"],
   ["loc_wvg_beam", "WVG-BEAM", "Beam store", "unit_wvg", "wip", "beam"],
@@ -101,23 +106,29 @@ const LOCATIONS: [string, string, string, string, Location["kind"], Location["us
   ["loc_wvg_qc", "WVG-QC", "Grey inspection", "unit_wvg", "qc", "qc"],
   ["loc_wvg_stores", "WVG-STR", "Weaving stores", "unit_wvg", "store", "stores"],
   ["loc_wvg_waste", "WVG-WST", "Weaving waste yard", "unit_wvg", "store", "waste"],
+  ["loc_wvg_hold", "WVG-HOLD", "Weaving quality hold", "unit_wvg", "qc", "hold"],
   ["loc_knt_yarn", "KNT-YARN", "Knitting yarn store", "unit_knt", "store", "yarn"],
   ["loc_knt_wip", "KNT-WIP", "Knitting floor", "unit_knt", "wip", "floor"],
   ["loc_knt_grey", "KNT-GREY", "Knit grey godown", "unit_knt", "store", "grey"],
   ["loc_knt_qc", "KNT-QC", "Knit inspection", "unit_knt", "qc", "qc"],
   ["loc_knt_stores", "KNT-STR", "Knitting stores", "unit_knt", "store", "stores"],
   ["loc_knt_waste", "KNT-WST", "Knitting waste yard", "unit_knt", "store", "waste"],
+  ["loc_knt_hold", "KNT-HOLD", "Knitting quality hold", "unit_knt", "qc", "hold"],
   ["loc_prc_grey", "PRC-GREY", "Grey receipt", "unit_prc", "store", "grey"],
-  ["loc_prc_dye", "PRC-DYE", "Dye and chemical store", "unit_prc", "store", ""],
+  ["loc_prc_dye", "PRC-DYE", "Dye and chemical store", "unit_prc", "store", "dyes"],
   ["loc_prc_stores", "PRC-STR", "Process house stores", "unit_prc", "store", "stores"],
   ["loc_prc_wip", "PRC-WIP", "Process floor", "unit_prc", "wip", "floor"],
   ["loc_prc_fin", "PRC-FIN", "Finished godown", "unit_prc", "store", "finished"],
   ["loc_prc_qc", "PRC-QC", "Finished inspection", "unit_prc", "qc", "qc"],
+  ["loc_prc_hold", "PRC-HOLD", "Processing quality hold", "unit_prc", "qc", "hold"],
+  ["loc_prc_waste", "PRC-WST", "Process house waste yard", "unit_prc", "store", "waste"],
   ["loc_gmt_fab", "GMT-FAB", "Fabric store", "unit_gmt", "store", "finished"],
-  ["loc_gmt_trim", "GMT-TRIM", "Trim store", "unit_gmt", "store", ""],
+  ["loc_gmt_trim", "GMT-TRIM", "Trim store", "unit_gmt", "store", "trims"],
   ["loc_gmt_stores", "GMT-STR", "Garment stores", "unit_gmt", "store", "stores"],
   ["loc_gmt_wip", "GMT-WIP", "Sewing floor", "unit_gmt", "wip", "floor"],
   ["loc_gmt_pack", "GMT-PACK", "Packed goods", "unit_gmt", "store", "goods"],
+  ["loc_gmt_hold", "GMT-HOLD", "Garment quality hold", "unit_gmt", "qc", "hold"],
+  ["loc_gmt_waste", "GMT-WST", "Cutting waste yard", "unit_gmt", "store", "waste"],
   ["loc_transit", "TRANSIT", "Goods in transit", "unit_ho", "transit", ""],
 ];
 
@@ -212,6 +223,18 @@ const SERIES: [string, string, string, number][] = [
   ["inspection", "Roll inspections", "INSP", 5],
   ["breakdown", "Breakdowns", "BD", 4],
   ["check", "Floor quality notes", "QN", 4],
+  ["recipe", "Dye recipes", "RCP", 4],
+  ["batch", "Process batches", "PB", 5],
+  ["prod.dye", "Finished batches", "FIN", 5],
+  ["lay", "Lays", "LAY", 4],
+  ["prod.cut", "Cutting entries", "CUT", 5],
+  ["prod.pack", "Packing entries", "PKG", 5],
+  ["qc", "Quality checks", "QC", 5],
+  ["aql", "Final inspections", "FI", 4],
+  ["ftest", "Fabric test reports", "TR", 4],
+  ["ncr", "Non-conformances", "NCR", 4],
+  ["hold", "Quality holds", "HLD", 4],
+  ["complaint", "Buyer complaints", "CMP", 4],
 ];
 
 const RULES: [string, string, boolean, number, string][] = [

@@ -12,6 +12,9 @@ export const USE_NAME: Record<LocationUse, string> = {
   qc: "Inspection",
   waste: "Waste",
   goods: "Packed goods",
+  dyes: "Dyes and chemicals",
+  trims: "Trims and packing",
+  hold: "Goods on hold",
 };
 /** The unit's first open place for a purpose, or undefined. */
 export const findPlace = (r: R, unitId: string, use: LocationUse): Location | undefined => r.by("locations", "unit", unitId).find((l) => l.active && l.use === use);

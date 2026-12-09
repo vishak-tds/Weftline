@@ -53,3 +53,14 @@
 | M3 | A switched-off module's screens say so when opened by address, not only drop out of the menu | Switching off must hide a module everywhere; Production stays while any of its screens is on |
 | M3 | The page marks itself while changes are still being written to the browser's storage | Tests wait for it before a reload. Changes are batched for 40 ms, so closing the tab within that time can lose the last change |
 | M3 | In the seed, the weaving floor warps yarn from the group's own spinning first | So rolls woven in the demo trace back to bales; bought and opening yarn fills in when it runs short |
+| M4 | Shade passes at CMC(2:1) 1.00, is topped up above that and stripped above 3.00; these are house figures and the screens say so | Buyers set their own tolerance, often tighter; CMC(2:1) is the textile standard measure (ISO 105-J03 works from it) |
+| M4 | Stentering, sanforising and compacting are refused until the shade passes; the wash-off may come first | Once the cloth is set its colour cannot be put right; the shade is read after the wash-off, as mills do |
+| M4 | Rolls carry a 5-5-5 shade band from the last shade check, and a lay takes rolls of one band; opening stock with no band counts as its own band | Mixed bands give garments with panels of different shade |
+| M4 | Making cost in garments is added a tenth at cutting and the rest as good pieces are packed | Cut work in progress carries some cost; rejects do not carry the full making cost |
+| M4 | The garment factory works one general shift, G, 09:00 to 18:00 with lunch from one to two | That is how sewing floors run; the shift rules from milestone 3 handle it |
+| M4 | The supervisor enters an hour on the hourly board once it is over; the target so far counts hours the floor has entered | A part hour cannot be judged; hours nobody has entered yet should not make every line look behind |
+| M4 | A quality hold takes order claims off the goods and gives them back on release, not on rejection | Held goods cannot be issued to anyone; an order whose goods are rejected needs other goods |
+| M4 | The AQL table is ISO 2859-1 as widely published, not checked against a licensed copy; arrows take the pointed-to letter's whole plan | The standard is sold under licence; the screen says to check the buyer's own manual |
+| M4 | Effluent limits are from a parliamentary answer and a news report, shown as not verified | The gazette notification itself could not be read; a state board's consent may be tighter |
+| M4 | Charts with marks that take focus are a labelled group, each mark a labelled image | A chart marked as one picture cannot hold parts a keyboard user can reach |
+| M4 | The seed finishes each day by events that check what has already happened, so a day can be finished twice with no change | "Advance a day" and the seed share the code; running it again must not post twice |

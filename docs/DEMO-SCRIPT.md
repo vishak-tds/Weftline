@@ -34,3 +34,17 @@
 8. **Joseph Mathew** (knitting): New daily report opens on 2 Dec, shift C. "Fill from the floor", save. The alert on the overview clears.
 9. Order book, BW-27-10517: "On the floor" shows its knit programme and how far it has got.
 10. Ask the assistant "Which looms need a new beam soon?" and "Which machines have broken down?". Production, Calculator: count, GSM, loom and knitting output with their formulas.
+
+# Demo script: milestone 4 (about 12 minutes)
+
+1. **Imran Sheikh** (head of quality): Quality overview. First quality by floor, final inspection 3 of 4 lots passed, open reports with one past its date, one lot on hold, a GOTS certificate that ended on 27 Nov.
+2. **Hetal Mistry** (processing): Process house, then Batches. Open PB/26-27/00029, printed and waiting for its wash-off. Record the wash-off: the stenter is not offered yet. Shade check: enter the standard's L*a*b* and save, "Shade passed", then record the stentering.
+3. Shade panel: each check on the ΔE scale with the pass and strip lines. PB/26-27/00025 read 4.37 and must be stripped; its drawer refuses the stenter until a top-up and a passing check. Dye kitchen lists the top-up to weigh.
+4. Finished inspection: grade a roll waiting at the inspection frame. Effluent plant: today's readings, with the limits marked not verified.
+5. **Nisha Thomas** (garments): Cutting, new lay for BW-27-10442 in navy SH-322, "No band recorded", 30 plies, "Take enough rolls", plan and cut. The bundles appear by size.
+6. Bundle tracking: give two bundles to LN-01, take them off sewn. Checking: check them. Packing: pack the cartons for the order.
+7. Hourly board: line by hour against the target, with faults. Line balance: people spread over the operations by standard minutes.
+8. **Divya Nair** (stores), Stock, Trace: CN001012, a sky shirt carton, leads back through cut bundles, finished rolls, the dye batch and grey rolls to the beams. The stock ledger of a dye opens the batch that used it.
+9. **Imran Sheikh**: Holds, new hold on finished cloth kept for an order. "Kept for orders" shows the claim taken off; release it and the claim goes back. NCR/26-27/0003 (puckering on line 9) waits to be checked by someone other than its owner. Final inspection FI/26-27/0001 failed on 30 Nov; the lot was sorted and passed the next day.
+10. Ask the assistant "Which batches are waiting on the shade?", "How are the sewing lines doing today?" and "What is on quality hold?".
+11. Account menu, **Advance a day**: batches move on, the lines log their hours, cartons are packed.
